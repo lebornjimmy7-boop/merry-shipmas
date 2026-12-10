@@ -1,9 +1,13 @@
 # Shipmas base
 
 Starter base for the Merry Shipmas hackathon (Macau time Dec 13 02:00 –
-Dec 20 16:00). Direction is **not decided yet** — this is a
-direction-agnostic base, not the meme generator or any other feature.
-Pick a direction, replace the placeholder sections, and ship it.
+Dec 20 16:00). Direction is decided: **AI freebie-hunting agent** — the user
+gives a deadline + work direction, and the agent finds tools whose free trial
+covers the deadline or that cost little; list + recommendations, ask before
+claiming, hybrid data (common tools in DB, uncommon via live search), renewal
+dates flagged + reminded, claiming by form-filling with payment/confirmation
+left to the user. Replace the placeholder sections with the agent features and
+ship it.
 
 ## Stack
 
@@ -46,8 +50,8 @@ render before a real deployment exists — no data syncs until you run
 
 ## Notes
 
-- No accounts, keys, or payments are set up in this repo. GitHub push
-  happens only after the stack is confirmed.
+- No accounts, keys, or payments are set up in this repo. Pushed to
+  github.com/lebornjimmy7-boop/merry-shipmas; direction decided 2026-12-10.
 - Landing page follows the landing-page-design skill (one offer, one
   action, tagline reveal section) with a cool dark tone; copy describes
   the base itself and invents no product facts.
