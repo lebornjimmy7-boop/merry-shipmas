@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #181818;
+  --color-surface: #1f1f1f;
+  --color-line: #313131;
+  --color-muted: #9b9b9b;
+  --color-accent: #7dd3fc;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+:root {
+  --background: #181818;
+  --foreground: #ffffff;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Named text styles (landing-page-design B1). One definition each. */
+@layer components {
+  .heading-1 {
+    @apply text-6xl font-semibold leading-none text-balance;
+  }
+  .heading-3 {
+    @apply text-4xl font-semibold leading-10 text-balance;
+  }
+  .title-2 {
+    @apply text-lg font-medium leading-7;
+  }
+  .body-2 {
+    @apply text-base font-medium leading-6 text-pretty;
+  }
+  .body-3 {
+    @apply text-base leading-6 text-pretty;
+  }
+  .body-5 {
+    @apply text-sm font-medium leading-5;
+  }
+  .button-md {
+    @apply text-base font-semibold leading-6;
+  }
+  .caption-2 {
+    @apply text-sm leading-5;
+  }
+  .caption-4 {
+    @apply text-xs font-medium leading-4;
+  }
+}
