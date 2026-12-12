@@ -48,6 +48,25 @@ bundled fallback. To update the library: re-verify terms, regenerate
 re-run `npx convex run tools:seedTools`. Never hand-edit one copy
 without the other — there is only one copy by design.
 
+## Usage counting
+
+First-party only, no third-party analytics and no personal data: the
+frontend logs `visit` (once per browser session), `search` (each
+finder run) and `reminder` (each reminder saved) rows into the Convex
+`events` table via the public `events:log` mutation. Logging is
+fire-and-forget — if the deployment does not have the function yet,
+it fails silently and the site works exactly as before. Counts are
+not shown publicly; read them with the internal query:
+
+```bash
+npx convex run events:counts   # -> { visit, search, reminder }
+```
+
+(Or browse the `events` table in the Convex dashboard.) Note counts
+only start accumulating once `events:log` is deployed to the Convex
+deployment (`npx convex dev` / deploy); visits before that are not
+counted.
+
 ## Deploy
 
 1. **Convex:** `npx convex dev` against your deployment (pushes the new
@@ -63,6 +82,9 @@ without the other — there is only one copy by design.
   3 steps, FAQ, final CTA).
 - `app/components/TrialFinder.tsx` — deadline + direction inputs, category
   chips, ranked results, reminder capture form.
+- `app/components/ShareButton.tsx` — native share sheet with copy-link
+  fallback (header + after results).
+- `app/lib/analytics.ts` — fire-and-forget usage-event logging hooks.
 - `app/lib/recommend.ts` — category keyword detection (EN + ZH) and the
   deterministic ranking logic. `classifyDirection` is the seam where an
   LLM classification action can replace/augment keywords later.
@@ -70,7 +92,9 @@ without the other — there is only one copy by design.
   `convex/toolSeedData.ts` directly so the finder works before the
   Convex deployment is seeded; Convex data wins when it returns rows.
 - `convex/schema.ts` — `tools`, `toolCategories` (join table),
-  `reminders` tables.
+  `reminders`, `events` tables.
+- `convex/events.ts` — public `log` mutation (visit/search/reminder),
+  internal `counts` query for reading totals.
 - `convex/tools.ts` — `listByCategory` query, internal `seedTools`
   mutation (idempotent upsert by name).
 - `convex/reminders.ts` — `createReminder` mutation (store only).

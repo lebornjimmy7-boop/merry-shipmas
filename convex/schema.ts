@@ -29,4 +29,16 @@ export default defineSchema({
   })
     .index("by_email", ["email"])
     .index("by_renewalDate", ["renewalDate"]),
+
+  // Lightweight first-party usage counting (no third-party analytics,
+  // no personal data): one row per visit / search / reminder saved.
+  // Read totals with the internal `events:counts` query.
+  events: defineTable({
+    type: v.union(
+      v.literal("visit"),
+      v.literal("search"),
+      v.literal("reminder")
+    ),
+    createdAt: v.number(),
+  }).index("by_type", ["type"]),
 });

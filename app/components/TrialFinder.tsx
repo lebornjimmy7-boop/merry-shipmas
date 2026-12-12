@@ -23,6 +23,8 @@ import {
   type CurrencyCode,
   type RatesState,
 } from "../lib/currency";
+import { useLogEvent, useLogVisitOnce } from "../lib/analytics";
+import ShareButton from "./ShareButton";
 
 interface Search {
   deadline: string;
@@ -61,6 +63,12 @@ export default function TrialFinder() {
   const { currency, setCurrency, ratesState } = useCurrency();
   const [search, setSearch] = useState<Search | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const logEvent = useLogEvent();
+  const logVisitOnce = useLogVisitOnce();
+
+  useEffect(() => {
+    logVisitOnce();
+  }, [logVisitOnce]);
 
   const detected = useMemo(() => classifyDirection(direction), [direction]);
   const liveCategory = chip ?? detected;
@@ -127,6 +135,7 @@ export default function TrialFinder() {
     }
     setError(null);
     setSearch({ deadline, category: liveCategory });
+    logEvent("search");
   }
 
   return (
@@ -318,6 +327,13 @@ export default function TrialFinder() {
               </div>
             </>
           )}
+
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <ShareButton label="Share TrialCover with a friend" />
+            <span className="caption-2 text-muted">
+              Know someone racing a deadline? Send them this.
+            </span>
+          </div>
         </div>
       )}
     </div>
@@ -528,6 +544,7 @@ function saveReminderOnDevice(reminder: {
 
 function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   const createReminder = useMutation(api.reminders.createReminder);
+  const logEvent = useLogEvent();
   const [email, setEmail] = useState("");
   const [startDate, setStartDate] = useState(today);
   const [state, setState] = useState<
@@ -566,6 +583,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
       saveReminderOnDevice(reminder);
       setState({ kind: "saved", renewalDate, where: "device" });
     }
+    logEvent("reminder");
   }
 
   if (state.kind === "saved") {
