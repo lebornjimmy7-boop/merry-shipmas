@@ -87,13 +87,19 @@ export function daysBetween(from: string, to: string): number {
   return Math.round(ms / 86_400_000);
 }
 
-export function formatDate(dateString: string): string {
+export function formatDate(
+  dateString: string,
+  lang: "en" | "zh" = "en"
+): string {
   const [y, m, d] = dateString.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return new Date(y, m - 1, d).toLocaleDateString(
+    lang === "zh" ? "zh-CN" : "en-US",
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }
+  );
 }
 
 // --- Recommendation logic (deterministic, from verified seed data) ---

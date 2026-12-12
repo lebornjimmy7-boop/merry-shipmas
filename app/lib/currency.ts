@@ -29,24 +29,25 @@ export type CurrencyCode =
 export interface Currency {
   code: CurrencyCode;
   label: string;
+  labelZh: string;
   symbol: string;
   decimals: number;
 }
 
 export const CURRENCIES: Currency[] = [
-  { code: "USD", label: "USD — US dollar", symbol: "$", decimals: 2 },
-  { code: "CNY", label: "CNY — Chinese yuan", symbol: "¥", decimals: 0 },
-  { code: "HKD", label: "HKD — Hong Kong dollar", symbol: "HK$", decimals: 0 },
-  { code: "MOP", label: "MOP — Macanese pataca", symbol: "MOP$", decimals: 0 },
-  { code: "EUR", label: "EUR — Euro", symbol: "€", decimals: 2 },
-  { code: "GBP", label: "GBP — British pound", symbol: "£", decimals: 2 },
-  { code: "JPY", label: "JPY — Japanese yen", symbol: "¥", decimals: 0 },
-  { code: "TWD", label: "TWD — Taiwan dollar", symbol: "NT$", decimals: 0 },
-  { code: "SGD", label: "SGD — Singapore dollar", symbol: "S$", decimals: 2 },
-  { code: "AUD", label: "AUD — Australian dollar", symbol: "A$", decimals: 2 },
-  { code: "CAD", label: "CAD — Canadian dollar", symbol: "C$", decimals: 2 },
-  { code: "KRW", label: "KRW — South Korean won", symbol: "₩", decimals: 0 },
-  { code: "INR", label: "INR — Indian rupee", symbol: "₹", decimals: 0 },
+  { code: "USD", label: "USD — US dollar", labelZh: "USD — 美元", symbol: "$", decimals: 2 },
+  { code: "CNY", label: "CNY — Chinese yuan", labelZh: "CNY — 人民币", symbol: "¥", decimals: 0 },
+  { code: "HKD", label: "HKD — Hong Kong dollar", labelZh: "HKD — 港币", symbol: "HK$", decimals: 0 },
+  { code: "MOP", label: "MOP — Macanese pataca", labelZh: "MOP — 澳门币", symbol: "MOP$", decimals: 0 },
+  { code: "EUR", label: "EUR — Euro", labelZh: "EUR — 欧元", symbol: "€", decimals: 2 },
+  { code: "GBP", label: "GBP — British pound", labelZh: "GBP — 英镑", symbol: "£", decimals: 2 },
+  { code: "JPY", label: "JPY — Japanese yen", labelZh: "JPY — 日元", symbol: "¥", decimals: 0 },
+  { code: "TWD", label: "TWD — Taiwan dollar", labelZh: "TWD — 新台币", symbol: "NT$", decimals: 0 },
+  { code: "SGD", label: "SGD — Singapore dollar", labelZh: "SGD — 新加坡元", symbol: "S$", decimals: 2 },
+  { code: "AUD", label: "AUD — Australian dollar", labelZh: "AUD — 澳元", symbol: "A$", decimals: 2 },
+  { code: "CAD", label: "CAD — Canadian dollar", labelZh: "CAD — 加元", symbol: "C$", decimals: 2 },
+  { code: "KRW", label: "KRW — South Korean won", labelZh: "KRW — 韩元", symbol: "₩", decimals: 0 },
+  { code: "INR", label: "INR — Indian rupee", labelZh: "INR — 印度卢比", symbol: "₹", decimals: 0 },
 ];
 
 export const DEFAULT_CURRENCY: CurrencyCode = "CNY";
