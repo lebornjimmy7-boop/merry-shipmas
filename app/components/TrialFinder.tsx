@@ -286,6 +286,7 @@ export default function TrialFinder() {
                 key={ranked.tool._id}
                 ranked={ranked}
                 today={today}
+                deadline={search.deadline}
                 currency={currency}
                 ratesState={ratesState}
               />
@@ -298,8 +299,10 @@ export default function TrialFinder() {
                 Trial too short for this deadline
               </h3>
               <p className="caption-2 mt-1 text-muted">
-                These run out before {formatDate(search.deadline)}. Shown so
-                you can see exactly how short each one falls.
+                The trial alone runs out before {formatDate(search.deadline)}.
+                Shown so you can see exactly how short each one falls. Some
+                of these also have a free version — check Trial details on
+                each card.
               </p>
               <div className="mt-5 grid gap-4 opacity-80">
                 {results.tooShort.map((ranked) => (
@@ -307,6 +310,7 @@ export default function TrialFinder() {
                     key={ranked.tool._id}
                     ranked={ranked}
                     today={today}
+                    deadline={search.deadline}
                     currency={currency}
                     ratesState={ratesState}
                   />
@@ -364,11 +368,13 @@ function Badge({
 function ToolCard({
   ranked,
   today,
+  deadline,
   currency,
   ratesState,
 }: {
   ranked: RankedTool;
   today: string;
+  deadline: string;
   currency: Currency;
   ratesState: RatesState;
 }) {
@@ -384,18 +390,21 @@ function ToolCard({
         </div>
         {coverage.kind === "trial-covers" && (
           <Badge tone="good">
-            {tool.trialDays}-day trial covers you until{" "}
+            {tool.trialDays}-day trial started today covers you until{" "}
             {formatDate(coverage.coverageEnd)}
           </Badge>
         )}
         {coverage.kind === "free-tier" && (
-          <Badge tone="good">Free tier — no trial clock</Badge>
+          <Badge tone="good">
+            Free tier — no trial clock, no renewal date
+          </Badge>
         )}
         {coverage.kind === "too-short" && (
           <Badge tone="bad">
-            {tool.trialDays}-day trial ends {formatDate(coverage.coverageEnd)}{" "}
-            — {coverage.daysShort} day{coverage.daysShort === 1 ? "" : "s"}{" "}
-            short
+            {tool.trialDays}-day trial started today ends{" "}
+            {formatDate(coverage.coverageEnd)} — {coverage.daysShort} day
+            {coverage.daysShort === 1 ? "" : "s"} short of your{" "}
+            {formatDate(deadline)} deadline
           </Badge>
         )}
       </div>
@@ -413,7 +422,7 @@ function ToolCard({
         {tool.autoRenew === "yes" && tool.trialDays > 0 && (
           <Badge tone="bad">
             Auto-renews after the trial — cancel before{" "}
-            {formatDate(addDays(today, tool.trialDays))}
+            {formatDate(addDays(today, tool.trialDays))} if you start today
           </Badge>
         )}
         {tool.autoRenew === "yes" && tool.trialDays === 0 && (
