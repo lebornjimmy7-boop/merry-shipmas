@@ -133,6 +133,9 @@ const en = {
     }`,
   neededDays: (days: number) =>
     `You need ${days} day${days === 1 ? "" : "s"} of cover from today.`,
+  nextStepTitle: "Next step",
+  nextStepBody:
+    "Pick a tool below and tap its Sign up button to start the trial — then set a reminder on that card so it never auto-renews on you.",
   rankingNoCard:
     "No-card filter on: free tiers first, then trials, ranked by no auto-renewal risk, then lower price.",
   rankingDefault:
@@ -306,6 +309,9 @@ const zh: Strings = {
       category ? `（${category}）` : ""
     }`,
   neededDays: (days: number) => `从今天起你需要 ${days} 天的覆盖。`,
+  nextStepTitle: "下一步",
+  nextStepBody:
+    "从下面选一个工具，点卡片上的「去注册」按钮开始试用——然后在同一张卡上设个续费提醒，就不会被自动扣费了。",
   rankingNoCard:
     "不用绑卡筛选已开启：免费版在前、试用在后，按无自动续费风险、再按价格从低到高排名。",
   rankingDefault:

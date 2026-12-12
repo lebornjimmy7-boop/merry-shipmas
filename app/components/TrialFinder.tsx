@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useConvex, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import {
@@ -67,10 +67,24 @@ export default function TrialFinder() {
   const [error, setError] = useState<string | null>(null);
   const logEvent = useLogEvent();
   const logVisitOnce = useLogVisitOnce();
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     logVisitOnce();
   }, [logVisitOnce]);
+
+  // Results render below the form, off-screen on phones: bring them
+  // into view after each search so the next step is unmissable.
+  useEffect(() => {
+    if (!search) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [search]);
 
   const detected = useMemo(() => classifyDirection(direction), [direction]);
   const liveCategory = chip ?? detected;
@@ -229,7 +243,7 @@ export default function TrialFinder() {
         <button
           type="button"
           onClick={runSearch}
-          className="button-md mt-5 w-full rounded-lg bg-accent px-3 py-2.5 text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] sm:w-auto sm:px-6"
+          className="button-md mt-5 min-h-12 w-full rounded-lg bg-accent px-8 py-3 font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] sm:w-auto"
         >
           {t.findButton}
         </button>
@@ -247,7 +261,7 @@ export default function TrialFinder() {
       )}
 
       {search && results && today && (
-        <div className="mt-8">
+        <div ref={resultsRef} className="mt-8 scroll-mt-6">
           <h3 className="title-2">
             {t.resultsHeading(
               results.covering.length,
@@ -255,6 +269,14 @@ export default function TrialFinder() {
               search.category ? CATEGORY_LABELS[search.category][lang] : null
             )}
           </h3>
+          <div className="mt-4 rounded-xl border border-accent/50 bg-accent/10 p-4">
+            <p className="body-3 text-white">
+              <span className="font-semibold text-accent">
+                {t.nextStepTitle}:
+              </span>{" "}
+              {t.nextStepBody}
+            </p>
+          </div>
           <p className="caption-2 mt-1 text-muted">
             {t.neededDays(results.neededDays)}{" "}
             {noCardOnly ? t.rankingNoCard : t.rankingDefault} {t.termsVerified}
@@ -477,12 +499,12 @@ function ToolCard({
         </div>
       </details>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <a
           href={tool.signupUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="button-md rounded-lg bg-accent px-3 py-2 text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="button-md inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 py-3 font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99]"
         >
           {t.signUpAt(tool.name)}
         </a>
@@ -491,7 +513,7 @@ function ToolCard({
             type="button"
             aria-expanded={remindOpen}
             onClick={() => setRemindOpen((open) => !open)}
-            className="button-md rounded-lg border border-line px-3 py-2 text-white transition-colors duration-300 hover:border-accent"
+            className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-3 text-white transition-colors duration-300 hover:border-accent"
           >
             {t.remindButton}
           </button>
