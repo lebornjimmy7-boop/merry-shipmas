@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Shipmas",
+  title: "TrialCover — free trials that cover your deadline",
   description:
-    "A small app, shipped in a week. Starter base for the Merry Shipmas hackathon.",
+    "Enter a deadline and what you are working on. TrialCover finds free trials and free tiers that last through that date, with card and auto-renewal traps flagged.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

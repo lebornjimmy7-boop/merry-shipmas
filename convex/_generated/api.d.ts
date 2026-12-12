@@ -8,7 +8,10 @@
  * @module
  */
 
-import type * as memes from "../memes.js";
+import type * as reminders from "../reminders.js";
+import type * as toolSeedData from "../toolSeedData.js";
+import type * as tools from "../tools.js";
+import type * as validators from "../validators.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +20,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  memes: typeof memes;
+  reminders: typeof reminders;
+  toolSeedData: typeof toolSeedData;
+  tools: typeof tools;
+  validators: typeof validators;
 }>;
 
 /**

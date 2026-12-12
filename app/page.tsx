@@ -1,58 +1,67 @@
 import TaglineReveal from "./components/TaglineReveal";
+import TrialFinder from "./components/TrialFinder";
 
-// Landing page shell for the Shipmas base. Direction is undecided, so
-// every section below is a placeholder to replace once the product
-// direction is chosen. Copy describes the base itself, nothing invented.
+// TrialCover landing page. Copy describes only what the product does:
+// deadline + work direction in, verified free-trial options out, with
+// card and auto-renewal risks flagged. No invented stats or testimonials.
 
 const benefits = [
   {
-    title: "Ready backend",
-    body: "Convex is wired in. No server to run, no database to configure.",
+    title: "Coverage checked against your deadline",
+    body: "Every trial is measured against the date you enter. If it runs out early, we show exactly how many days short it falls.",
   },
   {
-    title: "Deploy in minutes",
-    body: "Import the repo into Vercel and it is live.",
+    title: "Renewal traps flagged up front",
+    body: "Card required? Auto-renews? Verified against official pricing pages, and anything unverified is labelled unknown, never hidden.",
   },
   {
-    title: "Landing page included",
-    body: "Hero, benefits, steps, and FAQ shell are already here.",
+    title: "Free tiers count too",
+    body: "Plenty of tools need no trial at all. Permanent free tiers are ranked alongside trials, so you never start a clock you do not need.",
   },
 ];
 
 const steps = [
   {
     n: "1",
-    title: "Pick a direction",
-    body: "Choose what to build. The meme generator proposal is one option.",
+    title: "Give a deadline and a direction",
+    body: "Pick the date your work is due and say what you are making: a video, an essay, a poster, an app, a study plan.",
   },
   {
     n: "2",
-    title: "Build on the base",
-    body: "Replace the placeholder sections and add the real features.",
+    title: "Get a ranked shortlist",
+    body: "Tools whose trial covers you through the deadline come first, then no-card and no-auto-renewal options, then lower prices.",
   },
   {
     n: "3",
-    title: "Deploy and share",
-    body: "Push to Vercel, send the link to real users, watch what happens.",
+    title: "Sign up, set the reminder",
+    body: "Jump straight to the official signup page, then save your renewal date so the trial never quietly turns into a charge.",
   },
 ];
 
 const faqs = [
   {
-    q: "What is this?",
-    a: "A starter base for the Merry Shipmas hackathon: Next.js, Convex, and a landing page shell.",
+    q: "What is TrialCover?",
+    a: "A free-trial finder for deadline work. You enter a deadline and what you are working on; it returns tools whose free trial or free tier covers you through that date, ranked by coverage, card requirements, auto-renewal risk, and price.",
   },
   {
-    q: "What stack does it use?",
-    a: "Next.js App Router with TypeScript and Tailwind, Convex for the backend, Vercel for hosting.",
+    q: "Where does the tool data come from?",
+    a: "A hand-verified library of 37 tools across video editing, writing, design, development, and learning. Trial terms were checked against official pricing pages on Dec 10, 2026. Each card links its source, and terms can change, so confirm on the signup page.",
   },
   {
-    q: "How do I run it locally?",
-    a: "Copy .env.local.example to .env.local, run npx convex dev, then npm run dev.",
+    q: "What does “unknown” mean on a card?",
+    a: "It means the card requirement or auto-renewal behaviour could not be verified from official sources. We show it instead of guessing, so you know to check before you sign up.",
   },
   {
-    q: "What do I build next?",
-    a: "Pick a direction, replace the placeholder sections, and ship it.",
+    q: "Does TrialCover sign me up or take my card?",
+    a: "No. Signup happens on the tool's own site, through the link on each card. TrialCover never sees your payment details.",
+  },
+  {
+    q: "How do renewal reminders work?",
+    a: "Tell us the day you start a trial and we store the renewal date. Email reminders are launching soon; until then, the saved date is shown back to you so you can set your own calendar alert.",
+  },
+  {
+    q: "What if my kind of work is not listed?",
+    a: "Pick the closest category, or describe the work in your own words and the category is detected for you. The library covers common tools first; rarer ones are being added.",
   },
 ];
 
@@ -62,13 +71,13 @@ export default function Home() {
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <a href="#" className="title-2 text-white">
-            Shipmas
+            TrialCover
           </a>
           <a
-            href="#how-it-works"
+            href="#find"
             className="button-md rounded-lg bg-accent px-3 py-2 text-ink transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
           >
-            Start building
+            Find my trial
           </a>
         </div>
       </header>
@@ -76,33 +85,47 @@ export default function Home() {
       <main className="flex-1">
         <section className="mx-auto max-w-[680px] px-4 pt-24 pb-16 text-center">
           <h1 className="heading-1 bg-gradient-to-r from-white to-[#9b9b9b] bg-clip-text text-transparent">
-            A small app, shipped in a week.
+            A free trial that actually covers your deadline.
           </h1>
           <p className="body-2 mx-auto mt-6 max-w-[680px] text-muted">
-            Shipmas base: Next.js and Convex wired up, with a landing page
-            ready for whatever you build next.
+            Tell TrialCover when your work is due and what you are making. It
+            finds free trials and free tiers that last through that date,
+            with card and auto-renewal traps flagged before you sign up.
           </p>
           <div className="mt-8">
             <a
-              href="#how-it-works"
+              href="#find"
               className="button-md inline-block rounded-lg bg-accent px-3 py-2 text-ink transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
             >
-              Start building
+              Find trials that cover my deadline
             </a>
           </div>
           <p className="caption-2 mt-6 text-muted">
-            Built during Merry Shipmas · Dec 13–20, 2026
+            37 tools verified against official pricing pages · Dec 10, 2026
           </p>
+        </section>
+
+        <section id="find" className="mx-auto max-w-3xl scroll-mt-8 px-4 py-8">
+          <h2 className="heading-3">When is it due?</h2>
+          <p className="body-3 mt-3 text-muted">
+            One deadline, one direction. That is all it takes.
+          </p>
+          <div className="mt-6">
+            <TrialFinder />
+          </div>
         </section>
 
         <section className="mx-auto max-w-3xl px-4 py-16">
           <TaglineReveal
-            lines={["Ship something real.", "Share it with everyone."]}
+            lines={[
+              "Start the trial today.",
+              "Finish before it charges you.",
+            ]}
           />
         </section>
 
         <section id="why" className="mx-auto max-w-3xl px-4 py-16">
-          <h2 className="heading-3">Why start here</h2>
+          <h2 className="heading-3">Why TrialCover</h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {benefits.map((b) => (
               <div
@@ -146,24 +169,26 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-3xl px-4 py-16 text-center">
-          <h2 className="heading-3">Ready when you are.</h2>
+          <h2 className="heading-3">Your deadline is closer than the trial is long.</h2>
           <div className="mt-8">
             <a
-              href="#how-it-works"
+              href="#find"
               className="button-md inline-block rounded-lg bg-accent px-3 py-2 text-ink transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
             >
-              Start building
+              Find trials that cover my deadline
             </a>
           </div>
           <p className="caption-2 mt-6 text-muted">
-            Free tiers only, no card required.
+            No account, no card. Signup happens on each tool&apos;s own site.
           </p>
         </section>
       </main>
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-6">
-          <p className="caption-4 text-muted">Shipmas base · Built Dec 2026</p>
+          <p className="caption-4 text-muted">
+            TrialCover · Built for Merry Shipmas, Dec 2026
+          </p>
           <a href="#" className="caption-4 text-muted hover:text-white">
             Back to top
           </a>

@@ -1,13 +1,32 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { categoryValidator, toolFields } from "./validators";
 
-// Placeholder example table for the Shipmas base.
-// Direction is undecided; replace or extend this table when the
-// product direction is chosen.
 export default defineSchema({
-  memes: defineTable({
-    prompt: v.string(),
-    imageId: v.optional(v.id("_storage")),
+  // Verified tool library, seeded from tool-library-seed.json via the
+  // internal `tools:seedTools` mutation. trialDays 0 means no trial
+  // (usually a permanent free tier).
+  tools: defineTable(toolFields).index("by_name", ["name"]),
+
+  // Join table for category membership: Convex indexes cannot cover
+  // array elements, so each (tool, category) pair gets its own row,
+  // kept in sync by the seed mutation in the same transaction.
+  toolCategories: defineTable({
+    toolId: v.id("tools"),
+    category: categoryValidator,
+  })
+    .index("by_category", ["category"])
+    .index("by_tool", ["toolId"]),
+
+  // Renewal reminders captured from the UI. Stored only for now —
+  // email sending is not wired up yet, and the UI copy says so.
+  reminders: defineTable({
+    email: v.string(),
+    toolName: v.string(),
+    trialStartDate: v.string(), // YYYY-MM-DD
+    renewalDate: v.string(), // YYYY-MM-DD, trialStartDate + trialDays
     createdAt: v.number(),
-  }).index("by_createdAt", ["createdAt"]),
+  })
+    .index("by_email", ["email"])
+    .index("by_renewalDate", ["renewalDate"]),
 });
