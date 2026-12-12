@@ -179,7 +179,8 @@ export default function Home() {
             </a>
           </div>
           <p className="caption-2 mt-6 text-muted">
-            No account, no card. Signup happens on each tool&apos;s own site.
+            No account needed — card requirements flagged up front. Signup
+            happens on each tool&apos;s own site.
           </p>
         </section>
       </main>

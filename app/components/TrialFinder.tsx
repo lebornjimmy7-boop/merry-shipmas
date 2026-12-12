@@ -15,6 +15,14 @@ import {
   type Tool,
 } from "../lib/recommend";
 import { SEED_VERIFIED_AT, bundledTools } from "../lib/toolLibrary";
+import {
+  CURRENCIES,
+  formatConverted,
+  useCurrency,
+  type Currency,
+  type CurrencyCode,
+  type RatesState,
+} from "../lib/currency";
 
 interface Search {
   deadline: string;
@@ -49,6 +57,8 @@ export default function TrialFinder() {
   const deadline = deadlineInput || (today ? addDays(today, 14) : "");
   const [direction, setDirection] = useState("");
   const [chip, setChip] = useState<Category | null>(null);
+  const [noCardOnly, setNoCardOnly] = useState(false);
+  const { currency, setCurrency, ratesState } = useCurrency();
   const [search, setSearch] = useState<Search | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,8 +113,8 @@ export default function TrialFinder() {
 
   const results = useMemo(() => {
     if (!search || !today) return null;
-    return recommend(tools, search.deadline, today);
-  }, [search, tools, today]);
+    return recommend(tools, search.deadline, today, { noCardOnly });
+  }, [search, tools, today, noCardOnly]);
 
   function runSearch() {
     if (!deadline) {
@@ -168,6 +178,40 @@ export default function TrialFinder() {
             );
           })}
         </div>
+        <div className="mt-3">
+          <button
+            type="button"
+            aria-pressed={noCardOnly}
+            onClick={() => setNoCardOnly((on) => !on)}
+            className={`body-5 rounded-full border px-3 py-1.5 transition-colors duration-300 ${
+              noCardOnly
+                ? "border-accent bg-accent text-ink"
+                : "border-line text-muted hover:border-accent hover:text-white"
+            }`}
+          >
+            No card required
+          </button>
+          {noCardOnly && (
+            <span className="caption-2 ml-3 text-muted">
+              Hiding trials that need a card; free tiers first. Tools with
+              an unknown card requirement stay visible, labelled unknown.
+            </span>
+          )}
+          <label className="body-5 ml-3 inline-flex items-center gap-2 text-muted">
+            Prices in
+            <select
+              value={currency.code}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className="body-5 rounded-full border border-line bg-ink px-3 py-1.5 text-white focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {CURRENCIES.map(({ code, label }) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {chip === null && detected !== null && (
           <p className="caption-2 mt-3 text-muted">
             Detected category:{" "}
@@ -211,15 +255,40 @@ export default function TrialFinder() {
           </h3>
           <p className="caption-2 mt-1 text-muted">
             You need {results.neededDays} day
-            {results.neededDays === 1 ? "" : "s"} of cover from today.
-            Ranked by coverage first, then no card, no auto-renewal risk,
-            then lower price. Trial terms verified Dec 10, 2026 — always
-            confirm on the signup page.
+            {results.neededDays === 1 ? "" : "s"} of cover from today.{" "}
+            {noCardOnly
+              ? "No-card filter on: free tiers first, then trials, ranked by no auto-renewal risk, then lower price."
+              : "Ranked by coverage first, then no card, no auto-renewal risk, then lower price."}{" "}
+            Trial terms verified Dec 10, 2026 — always confirm on the
+            signup page.
           </p>
+          {currency.code !== "USD" && (
+            <p className="caption-2 mt-1 text-muted">
+              {ratesState.source === "live"
+                ? `Prices converted from USD at live rates (open.er-api.com${
+                    ratesState.updatedAt
+                      ? `, updated ${new Date(ratesState.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                      : ""
+                  }); approx only — the tool's own pricing page is final.`
+                : "Prices converted from USD at approx rates; approx only — the tool's own pricing page is final."}
+            </p>
+          )}
+          {noCardOnly && results.covering.length === 0 && (
+            <p className="body-5 mt-4 text-muted">
+              No no-card option covers this deadline. Turn the filter off
+              to see trials that require a card.
+            </p>
+          )}
 
           <div className="mt-5 grid gap-4">
             {results.covering.map((ranked) => (
-              <ToolCard key={ranked.tool._id} ranked={ranked} today={today} />
+              <ToolCard
+                key={ranked.tool._id}
+                ranked={ranked}
+                today={today}
+                currency={currency}
+                ratesState={ratesState}
+              />
             ))}
           </div>
 
@@ -238,6 +307,8 @@ export default function TrialFinder() {
                     key={ranked.tool._id}
                     ranked={ranked}
                     today={today}
+                    currency={currency}
+                    ratesState={ratesState}
                   />
                 ))}
               </div>
@@ -249,15 +320,22 @@ export default function TrialFinder() {
   );
 }
 
-function priceLine(tool: Tool): string {
-  const usd = tool.priceAfterUSD.match(/\$([\d,.]+)/)?.[1];
-  const rmb = tool.priceAfterRMB.match(/¥([\d,.]+)/)?.[1];
-  if (!usd && !rmb) {
+function priceLine(
+  tool: Tool,
+  currency: Currency,
+  ratesState: RatesState
+): string {
+  const usdText = tool.priceAfterUSD.match(/\$([\d,.]+)/)?.[1];
+  if (!usdText) {
     return "Price after trial unknown — check the pricing page.";
   }
-  const parts: string[] = [];
-  if (usd) parts.push(`from $${usd}`);
-  if (rmb) parts.push(`approx ¥${rmb}`);
+  const parts = [`from $${usdText}`];
+  if (currency.code !== "USD") {
+    const usd = Number(usdText.replace(/,/g, ""));
+    parts.push(
+      `approx ${formatConverted(usd, currency, ratesState.rates[currency.code])}`
+    );
+  }
   return `After the trial: ${parts.join(" · ")} — full pricing on the signup page.`;
 }
 
@@ -283,7 +361,17 @@ function Badge({
   );
 }
 
-function ToolCard({ ranked, today }: { ranked: RankedTool; today: string }) {
+function ToolCard({
+  ranked,
+  today,
+  currency,
+  ratesState,
+}: {
+  ranked: RankedTool;
+  today: string;
+  currency: Currency;
+  ratesState: RatesState;
+}) {
   const { tool, coverage } = ranked;
   const [remindOpen, setRemindOpen] = useState(false);
 
@@ -341,7 +429,9 @@ function ToolCard({ ranked, today }: { ranked: RankedTool; today: string }) {
         )}
       </div>
 
-      <p className="body-5 mt-3 text-muted">{priceLine(tool)}</p>
+      <p className="body-5 mt-3 text-muted">
+        {priceLine(tool, currency, ratesState)}
+      </p>
       {/^(yes|partial)/i.test(tool.studentPlanEn) && (
         <p className="body-5 mt-1 text-muted">
           <span className="text-accent">Student plan:</span>{" "}
@@ -492,6 +582,12 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-ink p-3">
+      <p className="body-5 mb-3 text-muted">
+        The reminder fires before your {tool.name} trial renews — in time
+        to cancel before the renewal date below. Email reminders are
+        launching soon; until then your reminder is saved and you should
+        also set your own calendar alert for the day before.
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="body-5 text-white">Email</span>

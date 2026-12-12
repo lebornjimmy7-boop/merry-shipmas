@@ -122,13 +122,21 @@ function flagScore(flag: Tool["cardRequired"]): number {
   }
 }
 
-function compareRanked(a: RankedTool, b: RankedTool): number {
+function compareRanked(
+  a: RankedTool,
+  b: RankedTool,
+  freeTierFirst: boolean
+): number {
   const group = (r: RankedTool) =>
-    r.coverage.kind === "trial-covers"
-      ? 0
-      : r.coverage.kind === "free-tier"
-        ? 1
-        : 2;
+    r.coverage.kind === "too-short"
+      ? 2
+      : freeTierFirst
+        ? r.coverage.kind === "free-tier"
+          ? 0
+          : 1
+        : r.coverage.kind === "trial-covers"
+          ? 0
+          : 1;
   const byGroup = group(a) - group(b);
   if (byGroup !== 0) return byGroup;
 
@@ -159,13 +167,26 @@ export interface Recommendations {
   tooShort: RankedTool[];
 }
 
+export interface RecommendOptions {
+  // Hide tools that definitely require a card, and sort permanent
+  // free tiers ahead of trials. Tools whose card requirement is
+  // unknown stay visible (still labelled unknown) rather than being
+  // hidden: dropping honest-unknown options would lose real choices.
+  noCardOnly?: boolean;
+}
+
 export function recommend(
   tools: Tool[],
   deadline: string,
-  today: string
+  today: string,
+  options: RecommendOptions = {}
 ): Recommendations {
+  const noCardOnly = options.noCardOnly ?? false;
+  const visible = noCardOnly
+    ? tools.filter((tool) => tool.cardRequired !== "yes")
+    : tools;
   const neededDays = Math.max(0, daysBetween(today, deadline));
-  const ranked: RankedTool[] = tools.map((tool) => {
+  const ranked: RankedTool[] = visible.map((tool) => {
     if (tool.trialDays === 0) {
       // No trial: permanent free tier (or free version) per seed data.
       return { tool, coverage: { kind: "free-tier" } };
@@ -183,7 +204,7 @@ export function recommend(
       },
     };
   });
-  ranked.sort(compareRanked);
+  ranked.sort((a, b) => compareRanked(a, b, noCardOnly));
   return {
     neededDays,
     covering: ranked.filter((r) => r.coverage.kind !== "too-short"),
