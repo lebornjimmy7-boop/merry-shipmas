@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import {
   CATEGORIES,
@@ -14,10 +14,26 @@ import {
   type RankedTool,
   type Tool,
 } from "../lib/recommend";
+import { SEED_VERIFIED_AT, bundledTools } from "../lib/toolLibrary";
 
 interface Search {
   deadline: string;
   category: Category | null;
+}
+
+// How long to wait for Convex before serving the bundled library /
+// saving a reminder on-device instead. The deployment may not have
+// these functions yet, or may be unreachable; the finder must work
+// either way.
+const CONVEX_TIMEOUT_MS = 4000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      window.setTimeout(() => reject(new Error("Convex timed out")), ms)
+    ),
+  ]);
 }
 
 export default function TrialFinder() {
@@ -35,24 +51,58 @@ export default function TrialFinder() {
   const [chip, setChip] = useState<Category | null>(null);
   const [search, setSearch] = useState<Search | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [slowLoad, setSlowLoad] = useState(false);
 
   const detected = useMemo(() => classifyDirection(direction), [direction]);
   const liveCategory = chip ?? detected;
   const queryCategory = search ? search.category : liveCategory;
 
-  const tools = useQuery(api.tools.listByCategory, {
-    category: queryCategory,
-  });
+  // Tools come from Convex when the deployment serves them; until then
+  // (functions not deployed, library not seeded, or unreachable) the
+  // bundled copy of the same verified library is served so the finder
+  // works end-to-end. Convex data wins as soon as it returns rows.
+  const convex = useConvex();
+  const [remote, setRemote] = useState<{
+    category: Category | null;
+    tools: Tool[] | null; // null = Convex errored, timed out, or empty
+  } | null>(null);
 
   useEffect(() => {
-    if (tools !== undefined) return;
-    const timer = window.setTimeout(() => setSlowLoad(true), 6000);
-    return () => window.clearTimeout(timer);
-  }, [tools]);
+    let cancelled = false;
+    withTimeout(
+      convex.query(api.tools.listByCategory, { category: queryCategory }),
+      CONVEX_TIMEOUT_MS
+    )
+      .then((result) => {
+        if (cancelled) return;
+        setRemote({
+          category: queryCategory,
+          tools: result.length > 0 ? result : null,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRemote({ category: queryCategory, tools: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [convex, queryCategory]);
+
+  const bundled = useMemo(
+    () => bundledTools(queryCategory),
+    [queryCategory]
+  );
+  const tools =
+    remote !== null &&
+    remote.category === queryCategory &&
+    remote.tools !== null
+      ? remote.tools
+      : bundled;
+  const showBundledNote =
+    remote?.category === queryCategory && remote.tools === null;
 
   const results = useMemo(() => {
-    if (!search || !tools || !today) return null;
+    if (!search || !today) return null;
     return recommend(tools, search.deadline, today);
   }, [search, tools, today]);
 
@@ -142,24 +192,11 @@ export default function TrialFinder() {
         )}
       </div>
 
-      {tools === undefined && slowLoad && (
-        <p className="body-3 mt-6 rounded-2xl border border-line bg-surface p-4 text-muted">
-          The tool library is not responding right now. If you are running
-          this locally, check that Convex is deployed and seeded (
-          <code className="text-accent">npx convex run tools:seedTools</code>
-          ), then reload.
+      {showBundledNote && (
+        <p className="caption-2 mt-4 text-muted">
+          Showing the built-in tool library, verified{" "}
+          {formatDate(SEED_VERIFIED_AT)} against official pricing pages.
         </p>
-      )}
-      {tools !== undefined && tools.length === 0 && (
-        <p className="body-3 mt-6 rounded-2xl border border-line bg-surface p-4 text-muted">
-          The tool library is empty. Seed it with{" "}
-          <code className="text-accent">npx convex run tools:seedTools</code>{" "}
-          and reload.
-        </p>
-      )}
-
-      {search && tools === undefined && !slowLoad && (
-        <p className="body-3 mt-6 text-muted">Checking the tool library…</p>
       )}
 
       {search && results && today && (
@@ -366,6 +403,30 @@ function ToolCard({ ranked, today }: { ranked: RankedTool; today: string }) {
   );
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const REMINDERS_STORAGE_KEY = "trialcover.reminders";
+
+// Fallback when the Convex mutation cannot run (functions not deployed
+// yet, or unreachable): keep the reminder on this device so the form
+// still succeeds honestly instead of erroring at the user.
+function saveReminderOnDevice(reminder: {
+  email: string;
+  toolName: string;
+  trialStartDate: string;
+  renewalDate: string;
+}) {
+  try {
+    const raw = window.localStorage.getItem(REMINDERS_STORAGE_KEY);
+    const existing: unknown = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(existing) ? existing : [];
+    list.push({ ...reminder, createdAt: Date.now() });
+    window.localStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Storage unavailable (private mode etc.): the confirmation copy
+    // still tells the user to set their own calendar alert.
+  }
+}
+
 function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   const createReminder = useMutation(api.reminders.createReminder);
   const [email, setEmail] = useState("");
@@ -373,39 +434,58 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   const [state, setState] = useState<
     | { kind: "idle" }
     | { kind: "saving" }
-    | { kind: "saved"; renewalDate: string }
+    | { kind: "saved"; renewalDate: string; where: "convex" | "device" }
     | { kind: "error"; message: string }
   >({ kind: "idle" });
 
   const renewalDate = startDate ? addDays(startDate, tool.trialDays) : "";
 
   async function save() {
-    setState({ kind: "saving" });
-    try {
-      await createReminder({
-        email,
-        toolName: tool.name,
-        trialStartDate: startDate,
-        renewalDate,
-      });
-      setState({ kind: "saved", renewalDate });
-    } catch (err) {
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(trimmedEmail)) {
       setState({
         kind: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Could not save the reminder. Try again.",
+        message: "Please enter a valid email address.",
       });
+      return;
+    }
+    if (!startDate || !renewalDate) {
+      setState({ kind: "error", message: "Pick the day you start the trial." });
+      return;
+    }
+    setState({ kind: "saving" });
+    const reminder = {
+      email: trimmedEmail,
+      toolName: tool.name,
+      trialStartDate: startDate,
+      renewalDate,
+    };
+    try {
+      await withTimeout(createReminder(reminder), CONVEX_TIMEOUT_MS);
+      setState({ kind: "saved", renewalDate, where: "convex" });
+    } catch {
+      saveReminderOnDevice(reminder);
+      setState({ kind: "saved", renewalDate, where: "device" });
     }
   }
 
   if (state.kind === "saved") {
     return (
       <p className="body-5 mt-4 rounded-lg border border-emerald-400/40 p-3 text-emerald-300" role="status">
-        Saved. Your {tool.name} trial renews on {formatDate(state.renewalDate)}
-        . We store your renewal date now; email reminders are launching soon,
-        so also set your own calendar alert for the day before.
+        {state.where === "convex" ? (
+          <>
+            Saved. Your {tool.name} trial renews on{" "}
+            {formatDate(state.renewalDate)}. We store your renewal date now;
+            email reminders are launching soon, so also set your own
+            calendar alert for the day before.
+          </>
+        ) : (
+          <>
+            Saved on this device. Your {tool.name} trial renews on{" "}
+            {formatDate(state.renewalDate)}. Email reminders are launching
+            soon, so also set your own calendar alert for the day before.
+          </>
+        )}
       </p>
     );
   }
