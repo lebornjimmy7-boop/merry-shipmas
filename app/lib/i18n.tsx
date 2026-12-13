@@ -109,14 +109,12 @@ const en = {
   footer: "TrialCover · Built for Merry Shipmas, Dec 2026",
   backToTop: "Back to top",
 
-  // Pager navigation
-  heroNext: "Next: how it works",
-  navPrev: "Prev",
-  navNext: "Next",
+  // Direct page navigation (no sequential prev/next flow)
+  heroHow: "How it works",
   pagerAria: "Pages",
   pageNames: ["Intro", "How it works", "Why TrialCover", "Find trials", "Questions"],
-  pageOf: (current: number, total: number) => `${current} / ${total}`,
-  goToPage: (name: string) => `Go to page: ${name}`,
+  pageTabs: ["Intro", "How", "Why", "Find", "FAQ"],
+  goToPage: (name: string) => `Go to: ${name}`,
 
   // Finder form
   deadlineLabel: "Your deadline",
@@ -306,12 +304,10 @@ const zh: Strings = {
   footer: "TrialCover · 为 Merry Shipmas 而作，2026 年 12 月",
   backToTop: "回到顶部",
 
-  heroNext: "下一页：怎么用",
-  navPrev: "上一页",
-  navNext: "下一页",
+  heroHow: "怎么用",
   pagerAria: "页面导航",
-  pageNames: ["介绍", "怎么用", "为什么用 TrialCover", "找试用", "常见问题"],
-  pageOf: (current: number, total: number) => `${current} / ${total}`,
+  pageNames: ["首页", "怎么用", "为什么用 TrialCover", "找试用", "常见问题"],
+  pageTabs: ["首页", "怎么用", "为什么", "查找", "常见问题"],
   goToPage: (name: string) => `跳到：${name}`,
 
   deadlineLabel: "你的截止日期",

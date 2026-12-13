@@ -14,13 +14,15 @@ import { LanguageToggle, useLanguage } from "./lib/i18n";
 // hydration.
 //
 // Paged "doors" experience (owner clarification 2026-12-13): no
-// scrolling through sections — one full-screen page at a time, click
-// to open the next door. Pages: hero gate, how it works, why,
-// finder, FAQ + final CTA. The hero primary CTA (and header button)
-// jumps straight to the finder page in one click, so the fast path
-// is never gated. #find deep-links to the finder page. All pages
-// stay mounted (finder state survives navigation); only the active
-// page is visible, and long content scrolls inside its page.
+// scrolling through sections — one full-screen page at a time.
+// Navigation is direct tabs (owner feedback: no sequential
+// prev/next buttons — people go straight where they want). Pages:
+// hero gate, how it works, why, finder, FAQ + final CTA. The hero
+// primary CTA (and header button) jumps straight to the finder
+// page in one click, so the fast path is never gated. #find
+// deep-links to the finder page. All pages stay mounted (finder
+// state survives navigation); only the active page is visible, and
+// long content scrolls inside its page.
 
 const PAGE_COUNT = 5;
 const FINDER_PAGE = 3;
@@ -144,8 +146,6 @@ export default function Home() {
 
   const ctaClass =
     "button-md btn-shine inline-block rounded-lg bg-accent px-5 py-3 text-ink shadow-[0_0_28px_rgba(125,211,252,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_0_40px_rgba(125,211,252,0.55)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]";
-  const ghostClass =
-    "button-md inline-block rounded-lg border border-line px-5 py-3 text-white transition-all duration-300 hover:border-accent/60 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]";
 
   const pageClass = (index: number) =>
     `absolute inset-0 overflow-y-auto overscroll-contain ${
@@ -203,7 +203,7 @@ export default function Home() {
         onTouchEnd={onTouchEnd}
       >
         {/* Page 1: gate hero. Primary CTA straight to finder;
-            secondary opens the next door (how it works). */}
+            plain direct link to how-it-works. */}
         <section
           {...pageProps(0)}
           aria-label={t.pageNames[0]}
@@ -242,9 +242,9 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => goTo(1)}
-                  className={ghostClass}
+                  className="button-md flex min-h-11 items-center px-2 text-muted underline decoration-line underline-offset-4 transition-colors duration-300 hover:text-accent hover:decoration-accent/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
-                  {t.heroNext} →
+                  {t.heroHow} →
                 </button>
               </div>
               <p
@@ -403,53 +403,37 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Pager bar: prev / dots + indicator / next. Thumb-reachable,
-          every target at least 44px tall. */}
+      {/* Direct page tabs: one tap to any page, no sequential
+          prev/next flow. Thumb-reachable, targets ≥44px tall. */}
       <nav
         aria-label={t.pagerAria}
         className="z-40 shrink-0 border-t border-line bg-ink/90 backdrop-blur-md"
       >
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-2 py-1.5 sm:px-4">
-          <button
-            type="button"
-            onClick={() => goTo(page - 1)}
-            disabled={page === 0}
-            className="button-md flex min-h-11 items-center gap-1 rounded-lg px-3 text-white transition-all duration-300 enabled:hover:text-accent disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            ← {t.navPrev}
-          </button>
-          <div className="flex items-center">
-            {t.pageNames.map((name, i) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => goTo(i)}
-                aria-label={t.goToPage(name)}
-                aria-current={page === i ? "page" : undefined}
-                className="flex h-11 w-8 items-center justify-center"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`rounded-full transition-all duration-300 ${
-                    page === i
-                      ? "h-2 w-6 bg-accent shadow-[0_0_10px_rgba(125,211,252,0.8)]"
-                      : "h-2 w-2 bg-line hover:bg-muted"
-                  }`}
-                />
-              </button>
-            ))}
-            <span className="caption-2 ml-1 text-muted tabular-nums">
-              {t.pageOf(page + 1, PAGE_COUNT)}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => goTo(page + 1)}
-            disabled={page === PAGE_COUNT - 1}
-            className="button-md flex min-h-11 items-center gap-1 rounded-lg px-3 text-white transition-all duration-300 enabled:hover:text-accent disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {t.navNext} →
-          </button>
+        <div className="mx-auto flex max-w-3xl items-stretch px-1 py-1.5 sm:px-4">
+          {t.pageTabs.map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => goTo(i)}
+              aria-label={t.goToPage(t.pageNames[i])}
+              aria-current={page === i ? "page" : undefined}
+              className={`flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                page === i
+                  ? "bg-accent/10 text-accent"
+                  : "text-muted hover:text-white"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`rounded-full transition-all duration-300 ${
+                  page === i
+                    ? "h-1.5 w-5 bg-accent shadow-[0_0_10px_rgba(125,211,252,0.8)]"
+                    : "h-1.5 w-1.5 bg-line"
+                }`}
+              />
+              <span className="caption-2 whitespace-nowrap">{label}</span>
+            </button>
+          ))}
         </div>
       </nav>
     </div>
