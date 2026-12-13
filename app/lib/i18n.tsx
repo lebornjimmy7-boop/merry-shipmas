@@ -136,6 +136,15 @@ const en = {
   nextStepTitle: "Next step",
   nextStepBody:
     "Pick a tool below and tap its Sign up button to start the trial — then set a reminder on that card so it never auto-renews on you.",
+  topPickTitle: "Top pick for your deadline",
+  moreOptionsHeading: "More options that cover you",
+  reasonCoversUntil: (date: string) =>
+    `Started today, it covers you until ${date} — past your deadline`,
+  reasonFreeTier: "Permanent free tier — no trial clock ticking at all",
+  reasonNoCard: "No card needed to start",
+  reasonNoAutoRenew: "No auto-renewal trap",
+  reasonStudentPlan: "Has a student plan",
+  reasonPrice: (parts: string) => `Then ${parts} if you keep it`,
   rankingNoCard:
     "No-card filter on: free tiers first, then trials, ranked by no auto-renewal risk, then lower price.",
   rankingDefault:
@@ -312,6 +321,15 @@ const zh: Strings = {
   nextStepTitle: "下一步",
   nextStepBody:
     "从下面选一个工具，点卡片上的「去注册」按钮开始试用——然后在同一张卡上设个续费提醒，就不会被自动扣费了。",
+  topPickTitle: "最推荐",
+  moreOptionsHeading: "其他能覆盖的选择",
+  reasonCoversUntil: (date: string) =>
+    `今天开始能覆盖到 ${date}，撑得过你的截止日期`,
+  reasonFreeTier: "永久免费版，根本没有试用倒计时",
+  reasonNoCard: "不用绑卡就能开始",
+  reasonNoAutoRenew: "没有自动续费的坑",
+  reasonStudentPlan: "有学生计划",
+  reasonPrice: (parts: string) => `之后想继续用，${parts}`,
   rankingNoCard:
     "不用绑卡筛选已开启：免费版在前、试用在后，按无自动续费风险、再按价格从低到高排名。",
   rankingDefault:

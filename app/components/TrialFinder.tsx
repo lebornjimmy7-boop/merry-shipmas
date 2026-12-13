@@ -140,6 +140,10 @@ export default function TrialFinder() {
     return recommend(tools, search.deadline, today, { noCardOnly });
   }, [search, tools, today, noCardOnly]);
 
+  // Presentation only: the first-ranked covering tool is shown as the
+  // single top pick, the rest as more options. Ranking is unchanged.
+  const [topPick, ...moreCovering] = results?.covering ?? [];
+
   function runSearch() {
     if (!deadline) {
       setError(t.errPickDeadline);
@@ -299,18 +303,36 @@ export default function TrialFinder() {
             <p className="body-5 mt-4 text-muted">{t.noNoCardEmpty}</p>
           )}
 
-          <div className="mt-5 grid gap-4">
-            {results.covering.map((ranked) => (
+          {topPick && (
+            <div className="mt-5">
               <ToolCard
-                key={ranked.tool._id}
-                ranked={ranked}
+                ranked={topPick}
                 today={today}
                 deadline={search.deadline}
                 currency={currency}
                 ratesState={ratesState}
+                topPick
               />
-            ))}
-          </div>
+            </div>
+          )}
+
+          {moreCovering.length > 0 && (
+            <>
+              <h4 className="title-2 mt-8">{t.moreOptionsHeading}</h4>
+              <div className="mt-4 grid gap-4">
+                {moreCovering.map((ranked) => (
+                  <ToolCard
+                    key={ranked.tool._id}
+                    ranked={ranked}
+                    today={today}
+                    deadline={search.deadline}
+                    currency={currency}
+                    ratesState={ratesState}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {results.tooShort.length > 0 && (
             <>
@@ -343,15 +365,15 @@ export default function TrialFinder() {
   );
 }
 
-function priceLine(
+function priceParts(
   tool: Tool,
   currency: Currency,
   ratesState: RatesState,
   t: Strings
-): string {
+): string | null {
   const usdText = tool.priceAfterUSD.match(/\$([\d,.]+)/)?.[1];
   if (!usdText) {
-    return t.priceUnknown;
+    return null;
   }
   const parts = [t.priceFrom(usdText)];
   if (currency.code !== "USD") {
@@ -362,7 +384,54 @@ function priceLine(
       )
     );
   }
-  return t.priceLine(parts.join(" · "));
+  return parts.join(" · ");
+}
+
+function priceLine(
+  tool: Tool,
+  currency: Currency,
+  ratesState: RatesState,
+  t: Strings
+): string {
+  const parts = priceParts(tool, currency, ratesState, t);
+  return parts === null ? t.priceUnknown : t.priceLine(parts);
+}
+
+// Why the top pick earned its spot: 2-3 short reasons, each derived
+// from the tool's verified data. A reason is only included when it is
+// actually true for this tool — unknown/negative flags are never
+// dressed up as positives (the badges on the card still show them).
+function topPickReasons(
+  ranked: RankedTool,
+  lang: Lang,
+  t: Strings,
+  currency: Currency,
+  ratesState: RatesState
+): string[] {
+  const { tool, coverage } = ranked;
+  const reasons: string[] = [];
+  if (coverage.kind === "trial-covers") {
+    reasons.push(
+      t.reasonCoversUntil(formatDate(coverage.coverageEnd, lang))
+    );
+  } else if (coverage.kind === "free-tier") {
+    reasons.push(t.reasonFreeTier);
+  }
+  if (tool.cardRequired === "no" || tool.cardRequired === "n/a") {
+    reasons.push(t.reasonNoCard);
+  }
+  if (tool.autoRenew === "no" || tool.autoRenew === "n/a") {
+    reasons.push(t.reasonNoAutoRenew);
+  }
+  const studentPlan = lang === "zh" ? tool.studentPlan : tool.studentPlanEn;
+  if (/^(yes|partial)/i.test(studentPlan)) {
+    reasons.push(t.reasonStudentPlan);
+  }
+  const parts = priceParts(tool, currency, ratesState, t);
+  if (parts !== null) {
+    reasons.push(t.reasonPrice(parts));
+  }
+  return reasons.slice(0, 3);
 }
 
 function Badge({
@@ -393,12 +462,14 @@ function ToolCard({
   deadline,
   currency,
   ratesState,
+  topPick = false,
 }: {
   ranked: RankedTool;
   today: string;
   deadline: string;
   currency: Currency;
   ratesState: RatesState;
+  topPick?: boolean;
 }) {
   const { tool, coverage } = ranked;
   const { lang, t } = useLanguage();
@@ -411,10 +482,30 @@ function ToolCard({
   const studentPlan = lang === "zh" ? tool.studentPlan : tool.studentPlanEn;
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+    <article
+      className={
+        topPick
+          ? "rounded-2xl border-2 border-accent bg-accent/5 p-5 shadow-[0_0_24px_rgba(125,211,252,0.15)] sm:p-6"
+          : "rounded-2xl border border-line bg-surface p-4 sm:p-5"
+      }
+    >
+      {topPick && (
+        <p className="mb-3">
+          <span className="body-3 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-semibold text-ink">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-4 w-4 fill-current"
+            >
+              <path d="M12 2l2.9 6.26 6.6.57-5 4.36 1.5 6.45L12 16.9 5.99 19.64l1.5-6.45-5-4.36 6.6-.57L12 2z" />
+            </svg>
+            {t.topPickTitle}
+          </span>
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h4 className="title-2">{tool.name}</h4>
+          <h4 className={topPick ? "heading-3" : "title-2"}>{tool.name}</h4>
           <p className="body-5 mt-1 text-muted">{useCase}</p>
         </div>
         {coverage.kind === "trial-covers" && (
@@ -439,6 +530,28 @@ function ToolCard({
           </Badge>
         )}
       </div>
+
+      {topPick && (
+        <ul className="mt-4 space-y-1.5 rounded-xl border border-accent/30 bg-accent/10 p-3">
+          {topPickReasons(ranked, lang, t, currency, ratesState).map(
+            (reason) => (
+              <li key={reason} className="body-5 flex gap-2 text-white">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="mt-0.5 h-4 w-4 shrink-0 fill-none stroke-accent"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 12.5l5 5L20 6.5" />
+                </svg>
+                <span>{reason}</span>
+              </li>
+            )
+          )}
+        </ul>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         {tool.cardRequired === "yes" && <Badge tone="warn">{t.cardRequired}</Badge>}
@@ -504,7 +617,9 @@ function ToolCard({
           href={tool.signupUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="button-md inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-6 py-3 font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99]"
+          className={`button-md inline-flex items-center justify-center rounded-lg bg-accent font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] ${
+            topPick ? "min-h-12 px-8 py-3" : "min-h-11 px-6 py-3"
+          }`}
         >
           {t.signUpAt(tool.name)}
         </a>
