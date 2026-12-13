@@ -298,6 +298,7 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+    scroll-snap-type: none;
   }
   *,
   *::before,
@@ -306,6 +307,196 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .gate-door,
+  .gate-seam,
+  .gate-flash {
+    display: none;
+  }
+}
+
+/* ---- Gate experience (2026-12-13 owner idea: open doors section
+   by section, hybrid — finder path stays direct). Transform and
+   opacity only; scroll-snap is proximity, never mandatory, and the
+   finder/results section is excluded so nothing traps scrolling. */
+html {
+  scroll-snap-type: y proximity;
+}
+.gate-section {
+  scroll-snap-align: start;
+}
+
+/* Hero doors: two dark panels part from a glowing center seam on
+   load, revealing the headline. Pointer-events none, once. */
+.gate-door {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  z-index: 20;
+  pointer-events: none;
+  background: linear-gradient(180deg, #101010, #161616);
+  will-change: transform;
+}
+.gate-door-left {
+  left: 0;
+  border-right: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow: 24px 0 48px rgba(0, 0, 0, 0.55);
+  animation: door-left 1.15s cubic-bezier(0.76, 0, 0.24, 1) 0.25s both;
+}
+.gate-door-right {
+  right: 0;
+  border-left: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow: -24px 0 48px rgba(0, 0, 0, 0.55);
+  animation: door-right 1.15s cubic-bezier(0.76, 0, 0.24, 1) 0.25s both;
+}
+@keyframes door-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-102%);
+  }
+}
+@keyframes door-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(102%);
+  }
+}
+.gate-seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  z-index: 21;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(186, 230, 253, 0.95),
+    transparent
+  );
+  box-shadow: 0 0 28px 6px rgba(125, 211, 252, 0.55);
+  animation: seam-fade 1.5s ease 0.15s both;
+}
+@keyframes seam-fade {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+
+/* Portal frame motif around hero content and the finder: hairline
+   accent border with brighter corners, soft outer glow. */
+.portal-frame {
+  position: relative;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  border-radius: 24px;
+  box-shadow:
+    0 0 64px rgba(125, 211, 252, 0.08),
+    inset 0 0 64px rgba(125, 211, 252, 0.04);
+}
+.portal-frame::before,
+.portal-frame::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.portal-frame::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid rgba(125, 211, 252, 0.9);
+  border-left: 2px solid rgba(125, 211, 252, 0.9);
+  border-top-left-radius: 24px;
+}
+.portal-frame::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid rgba(125, 211, 252, 0.9);
+  border-right: 2px solid rgba(125, 211, 252, 0.9);
+  border-bottom-right-radius: 24px;
+}
+
+/* CTA light-flash: brief radial burst on click before scrolling to
+   the finder. Added/removed from React; never blocks input. */
+.gate-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 55% at 50% 45%,
+    rgba(186, 230, 253, 0.5),
+    rgba(125, 211, 252, 0.12) 55%,
+    transparent 78%
+  );
+  animation: gate-flash 0.55s ease-out both;
+}
+@keyframes gate-flash {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Scroll-triggered section reveal (IntersectionObserver adds
+   .is-visible once). Items stagger via --d custom property. */
+.reveal .reveal-item {
+  opacity: 0;
+}
+.reveal.is-visible .reveal-item {
+  /* backwards fill: holds the from-state during the stagger delay,
+     then releases transform so hover effects still work. */
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--d, 0ms);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal .reveal-item {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Per-section ambient glow shifts so each "room" feels distinct. */
+.section-glow-a {
+  background: radial-gradient(
+    ellipse 65% 50% at 15% 30%,
+    rgba(125, 211, 252, 0.07),
+    transparent 70%
+  );
+}
+.section-glow-b {
+  background: radial-gradient(
+    ellipse 65% 50% at 85% 35%,
+    rgba(56, 189, 248, 0.07),
+    transparent 70%
+  );
+}
+.section-glow-c {
+  background: radial-gradient(
+    ellipse 65% 50% at 50% 80%,
+    rgba(125, 211, 252, 0.06),
+    transparent 70%
+  );
 }
 
 /* Named text styles (landing-page-design B1). One definition each. */
