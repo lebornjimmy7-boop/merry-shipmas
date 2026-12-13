@@ -64,6 +64,9 @@ export default function TrialFinder() {
   const [noCardOnly, setNoCardOnly] = useState(false);
   const { currency, setCurrency, ratesState } = useCurrency();
   const [search, setSearch] = useState<Search | null>(null);
+  // Incremented per search so the results block remounts and its
+  // entrance animations replay each time.
+  const [searchCount, setSearchCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const logEvent = useLogEvent();
   const logVisitOnce = useLogVisitOnce();
@@ -155,12 +158,13 @@ export default function TrialFinder() {
     }
     setError(null);
     setSearch({ deadline, category: liveCategory });
+    setSearchCount((count) => count + 1);
     logEvent("search");
   }
 
   return (
     <div>
-      <div className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      <div className="finder-panel rounded-2xl border border-line bg-surface p-4 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="body-5 text-white">{t.deadlineLabel}</span>
@@ -169,7 +173,7 @@ export default function TrialFinder() {
               value={deadline}
               min={today ?? undefined}
               onChange={(e) => setDeadlineInput(e.target.value)}
-              className="body-3 mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-white [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-accent"
+              className="body-3 mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-white transition-colors duration-300 [color-scheme:dark] hover:border-accent/40 focus:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
             />
           </label>
           <label className="block">
@@ -182,7 +186,7 @@ export default function TrialFinder() {
                 if (e.key === "Enter") runSearch();
               }}
               placeholder={t.directionPlaceholder}
-              className="body-3 mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-white placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+              className="body-3 mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-white transition-colors duration-300 placeholder:text-muted hover:border-accent/40 focus:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
             />
           </label>
         </div>
@@ -196,9 +200,9 @@ export default function TrialFinder() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setChip(active ? null : id)}
-                className={`body-5 rounded-full border px-3 py-1.5 transition-colors duration-300 ${
+                className={`body-5 rounded-full border px-3 py-1.5 transition-all duration-300 hover:-translate-y-px active:scale-95 ${
                   active
-                    ? "border-accent bg-accent text-ink"
+                    ? "scale-[1.04] border-accent bg-accent text-ink shadow-[0_0_16px_rgba(125,211,252,0.4)]"
                     : "border-line text-muted hover:border-accent hover:text-white"
                 }`}
               >
@@ -212,9 +216,9 @@ export default function TrialFinder() {
             type="button"
             aria-pressed={noCardOnly}
             onClick={() => setNoCardOnly((on) => !on)}
-            className={`body-5 rounded-full border px-3 py-1.5 transition-colors duration-300 ${
+            className={`body-5 rounded-full border px-3 py-1.5 transition-all duration-300 hover:-translate-y-px active:scale-95 ${
               noCardOnly
-                ? "border-accent bg-accent text-ink"
+                ? "scale-[1.04] border-accent bg-accent text-ink shadow-[0_0_16px_rgba(125,211,252,0.4)]"
                 : "border-line text-muted hover:border-accent hover:text-white"
             }`}
           >
@@ -228,7 +232,7 @@ export default function TrialFinder() {
             <select
               value={currency.code}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className="body-5 rounded-full border border-line bg-ink px-3 py-1.5 text-white focus-visible:outline-2 focus-visible:outline-accent"
+              className="body-5 rounded-full border border-line bg-ink px-3 py-1.5 text-white transition-colors duration-300 hover:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
             >
               {CURRENCIES.map(({ code, label, labelZh }) => (
                 <option key={code} value={code}>
@@ -247,7 +251,7 @@ export default function TrialFinder() {
         <button
           type="button"
           onClick={runSearch}
-          className="button-md mt-5 min-h-12 w-full rounded-lg bg-accent px-8 py-3 font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] sm:w-auto"
+          className="button-md btn-shine mt-5 min-h-12 w-full rounded-lg bg-accent px-8 py-3 font-semibold text-ink shadow-[0_0_28px_rgba(125,211,252,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_0_40px_rgba(125,211,252,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] sm:w-auto"
         >
           {t.findButton}
         </button>
@@ -265,15 +269,18 @@ export default function TrialFinder() {
       )}
 
       {search && results && today && (
-        <div ref={resultsRef} className="mt-8 scroll-mt-6">
-          <h3 className="title-2">
+        <div key={searchCount} ref={resultsRef} className="mt-8 scroll-mt-20">
+          <h3 className="title-2 rise-in">
             {t.resultsHeading(
               results.covering.length,
               formatDate(search.deadline, lang),
               search.category ? CATEGORY_LABELS[search.category][lang] : null
             )}
           </h3>
-          <div className="mt-4 rounded-xl border border-accent/50 bg-accent/10 p-4">
+          <div
+            className="rise-in mt-4 rounded-xl border border-accent/50 bg-accent/10 p-4 shadow-[0_0_28px_rgba(125,211,252,0.12)]"
+            style={{ animationDelay: "90ms" }}
+          >
             <p className="body-3 text-white">
               <span className="font-semibold text-accent">
                 {t.nextStepTitle}:
@@ -318,9 +325,9 @@ export default function TrialFinder() {
 
           {moreCovering.length > 0 && (
             <>
-              <h4 className="title-2 mt-8">{t.moreOptionsHeading}</h4>
+              <h4 className="title-2 rise-in mt-8">{t.moreOptionsHeading}</h4>
               <div className="mt-4 grid gap-4">
-                {moreCovering.map((ranked) => (
+                {moreCovering.map((ranked, index) => (
                   <ToolCard
                     key={ranked.tool._id}
                     ranked={ranked}
@@ -328,6 +335,7 @@ export default function TrialFinder() {
                     deadline={search.deadline}
                     currency={currency}
                     ratesState={ratesState}
+                    index={index + 1}
                   />
                 ))}
               </div>
@@ -336,12 +344,12 @@ export default function TrialFinder() {
 
           {results.tooShort.length > 0 && (
             <>
-              <h3 className="title-2 mt-10">{t.tooShortHeading}</h3>
+              <h3 className="title-2 rise-in mt-10">{t.tooShortHeading}</h3>
               <p className="caption-2 mt-1 text-muted">
                 {t.tooShortSub(formatDate(search.deadline, lang))}
               </p>
               <div className="mt-5 grid gap-4 opacity-80">
-                {results.tooShort.map((ranked) => (
+                {results.tooShort.map((ranked, index) => (
                   <ToolCard
                     key={ranked.tool._id}
                     ranked={ranked}
@@ -349,6 +357,7 @@ export default function TrialFinder() {
                     deadline={search.deadline}
                     currency={currency}
                     ratesState={ratesState}
+                    index={index}
                   />
                 ))}
               </div>
@@ -449,7 +458,7 @@ function Badge({
   } as const;
   return (
     <span
-      className={`caption-4 inline-block rounded-full border px-2 py-0.5 ${styles[tone]}`}
+      className={`caption-4 badge-pop inline-block rounded-full border px-2 py-0.5 ${styles[tone]}`}
     >
       {children}
     </span>
@@ -463,6 +472,7 @@ function ToolCard({
   currency,
   ratesState,
   topPick = false,
+  index = 0,
 }: {
   ranked: RankedTool;
   today: string;
@@ -470,6 +480,8 @@ function ToolCard({
   currency: Currency;
   ratesState: RatesState;
   topPick?: boolean;
+  // Position in the results list, for staggered entrance delay.
+  index?: number;
 }) {
   const { tool, coverage } = ranked;
   const { lang, t } = useLanguage();
@@ -483,15 +495,20 @@ function ToolCard({
 
   return (
     <article
+      style={
+        topPick
+          ? undefined
+          : { animationDelay: `${Math.min(index, 8) * 80}ms` }
+      }
       className={
         topPick
-          ? "rounded-2xl border-2 border-accent bg-accent/5 p-5 shadow-[0_0_24px_rgba(125,211,252,0.15)] sm:p-6"
-          : "rounded-2xl border border-line bg-surface p-4 sm:p-5"
+          ? "top-pick-card rounded-2xl border-2 border-accent bg-accent/5 p-5 sm:p-6"
+          : "card-in rounded-2xl border border-line bg-surface p-4 transition-colors duration-300 hover:border-accent/35 sm:p-5"
       }
     >
       {topPick && (
         <p className="mb-3">
-          <span className="body-3 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-semibold text-ink">
+          <span className="body-3 badge-pop inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-semibold text-ink shadow-[0_0_20px_rgba(125,211,252,0.45)]">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -534,8 +551,12 @@ function ToolCard({
       {topPick && (
         <ul className="mt-4 space-y-1.5 rounded-xl border border-accent/30 bg-accent/10 p-3">
           {topPickReasons(ranked, lang, t, currency, ratesState).map(
-            (reason) => (
-              <li key={reason} className="body-5 flex gap-2 text-white">
+            (reason, reasonIndex) => (
+              <li
+                key={reason}
+                className="body-5 rise-in flex gap-2 text-white"
+                style={{ animationDelay: `${200 + reasonIndex * 110}ms` }}
+              >
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
@@ -588,7 +609,7 @@ function ToolCard({
       )}
 
       <details className="mt-3">
-        <summary className="body-5 cursor-pointer text-muted hover:text-white">
+        <summary className="body-5 cursor-pointer text-muted transition-colors duration-300 hover:text-white">
           {t.detailsSummary}
         </summary>
         <div className="body-5 mt-2 space-y-2 text-muted">
@@ -617,7 +638,7 @@ function ToolCard({
           href={tool.signupUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className={`button-md inline-flex items-center justify-center rounded-lg bg-accent font-semibold text-ink transition-colors duration-300 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] ${
+          className={`button-md btn-shine inline-flex items-center justify-center rounded-lg bg-accent font-semibold text-ink shadow-[0_0_22px_rgba(125,211,252,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_0_34px_rgba(125,211,252,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] ${
             topPick ? "min-h-12 px-8 py-3" : "min-h-11 px-6 py-3"
           }`}
         >
@@ -628,7 +649,7 @@ function ToolCard({
             type="button"
             aria-expanded={remindOpen}
             onClick={() => setRemindOpen((open) => !open)}
-            className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-3 text-white transition-colors duration-300 hover:border-accent"
+            className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-3 text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_0_18px_rgba(125,211,252,0.16)] active:scale-[0.99]"
           >
             {t.remindButton}
           </button>
@@ -710,7 +731,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
 
   if (state.kind === "saved") {
     return (
-      <p className="body-5 mt-4 rounded-lg border border-emerald-400/40 p-3 text-emerald-300" role="status">
+      <p className="body-5 rise-in mt-4 rounded-lg border border-emerald-400/40 p-3 text-emerald-300" role="status">
         {state.where === "convex"
           ? t.savedConvex(tool.name, formatDate(state.renewalDate, lang))
           : t.savedDevice(tool.name, formatDate(state.renewalDate, lang))}
@@ -719,7 +740,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   }
 
   return (
-    <div className="mt-4 rounded-lg border border-line bg-ink p-3">
+    <div className="rise-in mt-4 rounded-lg border border-line bg-ink p-3">
       <p className="body-5 mb-3 text-muted">{t.reminderIntro(tool.name)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
@@ -756,7 +777,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
         type="button"
         disabled={state.kind === "saving" || !email || !startDate}
         onClick={save}
-        className="button-md mt-3 rounded-lg bg-accent px-3 py-2 text-ink transition-colors duration-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+        className="button-md btn-shine mt-3 rounded-lg bg-accent px-3 py-2 text-ink shadow-[0_0_18px_rgba(125,211,252,0.25)] transition-all duration-300 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
       >
         {state.kind === "saving" ? t.saving : t.saveReminder}
       </button>

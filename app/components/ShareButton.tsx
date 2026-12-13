@@ -37,7 +37,7 @@ export default function ShareButton({ label }: { label?: string }) {
     <button
       type="button"
       onClick={share}
-      className="button-md rounded-lg border border-line px-3 py-2 text-white transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
+      className="button-md rounded-lg border border-line px-3 py-2 text-white transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-px hover:border-accent hover:shadow-[0_0_18px_rgba(125,211,252,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
     >
       {copied ? t.linkCopied : (label ?? t.share)}
     </button>

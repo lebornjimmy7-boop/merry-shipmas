@@ -21,6 +21,293 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* ---- Visual polish layer (2026-12-13 user feedback: clean but
+   plain — add a high-tech feel). CSS only, no dependencies.
+   Everything here is decorative; layout and copy are unchanged.
+   All motion is disabled under prefers-reduced-motion below. ---- */
+
+/* Hero ambient background: faint blueprint grid + drifting aurora
+   glows in sky tones. */
+.hero-grid {
+  background-image:
+    linear-gradient(rgba(125, 211, 252, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 75% 65% at 50% 38%,
+    black 25%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    ellipse 75% 65% at 50% 38%,
+    black 25%,
+    transparent 78%
+  );
+  animation: grid-pan 28s linear infinite;
+}
+@keyframes grid-pan {
+  to {
+    background-position:
+      44px 44px,
+      44px 44px;
+  }
+}
+.aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  pointer-events: none;
+  will-change: transform;
+}
+.aurora-a {
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.34),
+    transparent 65%
+  );
+  animation: aurora-a 15s ease-in-out infinite alternate;
+}
+.aurora-b {
+  background: radial-gradient(
+    circle,
+    rgba(125, 211, 252, 0.22),
+    transparent 65%
+  );
+  animation: aurora-b 19s ease-in-out infinite alternate;
+}
+@keyframes aurora-a {
+  from {
+    transform: translate(-12%, -8%) scale(1);
+  }
+  to {
+    transform: translate(10%, 6%) scale(1.18);
+  }
+}
+@keyframes aurora-b {
+  from {
+    transform: translate(10%, 10%) scale(1.1);
+  }
+  to {
+    transform: translate(-8%, -6%) scale(0.95);
+  }
+}
+
+/* Animated gradient headline: white with a slow sky sheen passing
+   through. Works for both languages (whole title, no word split). */
+.hero-title {
+  background-image: linear-gradient(
+    100deg,
+    #ffffff 25%,
+    #bae6fd 42%,
+    #7dd3fc 50%,
+    #ffffff 68%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: title-shine 8s ease-in-out infinite;
+}
+@keyframes title-shine {
+  0%,
+  100% {
+    background-position: 0% center;
+  }
+  50% {
+    background-position: 100% center;
+  }
+}
+
+/* Entrance motion. `both` keeps the end state; stagger via inline
+   animation-delay at the call site. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise-in {
+  animation: rise-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.card-in {
+  animation: card-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.badge-pop {
+  animation: badge-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Top pick: entrance + slow glow pulse + one scanning shimmer pass
+   on appear. */
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 24px rgba(125, 211, 252, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 48px rgba(125, 211, 252, 0.34);
+  }
+}
+.top-pick-card {
+  position: relative;
+  overflow: hidden;
+  animation:
+    card-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both,
+    glow-pulse 3.6s ease-in-out 0.7s infinite;
+}
+.top-pick-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(186, 230, 253, 0.13) 50%,
+    transparent 65%
+  );
+  transform: translateX(-120%);
+  animation: scan-pass 1.5s ease 0.45s 1 forwards;
+  pointer-events: none;
+}
+@keyframes scan-pass {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* Primary buttons: light sweep across on hover. */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 60%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.6s ease;
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  transform: translateX(130%);
+}
+
+/* Finder panel: soft outer glow + gradient hairline along the top. */
+.finder-panel {
+  position: relative;
+  box-shadow:
+    0 0 48px rgba(125, 211, 252, 0.07),
+    0 24px 48px rgba(0, 0, 0, 0.35);
+}
+.finder-panel::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(125, 211, 252, 0.7),
+    transparent
+  );
+}
+
+/* Benefit cards lift with an accent hairline sweeping in on hover. */
+.benefit-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+.benefit-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(125, 211, 252, 0.8),
+    transparent
+  );
+  transform: scaleX(0);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.benefit-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.4),
+    0 0 24px rgba(125, 211, 252, 0.08);
+}
+.benefit-card:hover::before {
+  transform: scaleX(1);
+}
+
+/* Soft radial glow behind the final call to action. */
+.final-glow {
+  background: radial-gradient(
+    ellipse 62% 85% at 50% 50%,
+    rgba(125, 211, 252, 0.1),
+    transparent 72%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Named text styles (landing-page-design B1). One definition each. */
 @layer components {
   .heading-1 {
