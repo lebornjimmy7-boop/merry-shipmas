@@ -19,8 +19,8 @@ export const CATEGORIES: { id: Category; label: string }[] = [
 
 // Keyword fallback for classifying the free-text work direction when the
 // user has not picked a category chip. English + Chinese keywords.
-// Later this can be swapped for an LLM classification Convex action
-// behind the same signature: classifyDirection(text) -> Category | null.
+// The primary path is the ASI:One LLM action (convex/classify.ts);
+// this runs instantly and stands whenever the AI call returns null.
 const KEYWORDS: Record<Category, string[]> = {
   "video-editing": [
     "video", "edit", "editing", "vlog", "subtitle", "captions", "reel",

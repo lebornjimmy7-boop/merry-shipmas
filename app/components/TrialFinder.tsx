@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useConvex, useMutation } from "convex/react";
+import { useAction, useConvex, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import {
   CATEGORIES,
@@ -91,7 +91,36 @@ export default function TrialFinder() {
   }, [search]);
 
   const detected = useMemo(() => classifyDirection(direction), [direction]);
-  const liveCategory = chip ?? detected;
+  // ASI:One direction understanding: keyword result shows instantly,
+  // then the LLM classification (Convex action, asi1-mini) refines it
+  // when it returns. No key / failure returns null and the keyword
+  // result stands — the finder never blocks or breaks on the AI call.
+  const classifyAi = useAction(api.classify.classifyDirection);
+  const [aiResult, setAiResult] = useState<{
+    text: string;
+    category: Category | null;
+  } | null>(null);
+  useEffect(() => {
+    const text = direction.trim();
+    if (!text || chip) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      classifyAi({ text })
+        .then((category) => {
+          if (!cancelled) setAiResult({ text, category });
+        })
+        .catch(() => {
+          if (!cancelled) setAiResult({ text, category: null });
+        });
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [direction, chip, classifyAi]);
+  const aiCategory =
+    aiResult && aiResult.text === direction.trim() ? aiResult.category : null;
+  const liveCategory = chip ?? aiCategory ?? detected;
   const queryCategory = search ? search.category : liveCategory;
 
   // Tools come from Convex when the deployment serves them; until then
