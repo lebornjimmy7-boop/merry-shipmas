@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as memes from "../memes.js";
 import type * as reminders from "../reminders.js";
@@ -22,6 +23,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  email: typeof email;
   events: typeof events;
   memes: typeof memes;
   reminders: typeof reminders;

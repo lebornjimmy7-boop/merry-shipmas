@@ -26,6 +26,7 @@ import {
 import { useLogEvent, useLogVisitOnce } from "../lib/analytics";
 import { CATEGORY_LABELS, useLanguage, type Lang, type Strings } from "../lib/i18n";
 import ShareButton from "./ShareButton";
+import ShareQr from "./ShareQr";
 
 interface Search {
   deadline: string;
@@ -369,6 +370,7 @@ export default function TrialFinder() {
 
           <div className="mt-10 flex flex-wrap items-center gap-3">
             <ShareButton label={t.shareWithFriend} />
+            <ShareQr />
             <span className="caption-2 text-muted">{t.shareHint}</span>
           </div>
         </div>
@@ -695,6 +697,7 @@ function saveReminderOnDevice(reminder: {
   toolName: string;
   trialStartDate: string;
   renewalDate: string;
+  signupUrl?: string;
 }) {
   try {
     const raw = window.localStorage.getItem(REMINDERS_STORAGE_KEY);
@@ -739,6 +742,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
       toolName: tool.name,
       trialStartDate: startDate,
       renewalDate,
+      signupUrl: tool.signupUrl,
     };
     try {
       await withTimeout(createReminder(reminder), CONVEX_TIMEOUT_MS);

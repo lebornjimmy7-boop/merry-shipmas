@@ -18,13 +18,16 @@ export default defineSchema({
     .index("by_category", ["category"])
     .index("by_tool", ["toolId"]),
 
-  // Renewal reminders captured from the UI. Stored only for now —
-  // email sending is not wired up yet, and the UI copy says so.
+  // Renewal reminders captured from the UI. A daily cron
+  // (convex/crons.ts) emails users the day before renewalDate via
+  // Resend (convex/email.ts); sentAt marks delivery to prevent dupes.
   reminders: defineTable({
     email: v.string(),
     toolName: v.string(),
     trialStartDate: v.string(), // YYYY-MM-DD
     renewalDate: v.string(), // YYYY-MM-DD, trialStartDate + trialDays
+    signupUrl: v.optional(v.string()),
+    sentAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_email", ["email"])

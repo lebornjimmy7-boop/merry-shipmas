@@ -96,7 +96,7 @@ const en = {
     },
     {
       q: "How do renewal reminders work?",
-      a: "Tell us the day you start a trial and we store the renewal date. Email reminders are launching soon; until then, the saved date is shown back to you so you can set your own calendar alert.",
+      a: "Tell us the day you start a trial and your email. We email you the day before it renews, with the exact cancel-by date, so you can cancel in time and pay nothing.",
     },
     {
       q: "What if my kind of work is not listed?",
@@ -207,21 +207,24 @@ const en = {
 
   // Reminder form
   reminderIntro: (name: string) =>
-    `The reminder fires before your ${name} trial renews — in time to cancel before the renewal date below. Email reminders are launching soon; until then your reminder is saved and you should also set your own calendar alert for the day before.`,
+    `We email you the day before your ${name} trial renews — in time to cancel before the renewal date below and pay nothing.`,
   emailLabel: "Email",
   startDateLabel: "Trial start date",
   renewsOn: (days: number, date: string) =>
-    `${days}-day trial renews on ${date}. We store your renewal date; email reminders are launching soon.`,
+    `${days}-day trial renews on ${date}. We'll email you the day before.`,
   pickStart: "Pick the day you start the trial.",
   errEmail: "Please enter a valid email address.",
   saveReminder: "Save renewal reminder",
   saving: "Saving…",
   savedConvex: (name: string, date: string) =>
-    `Saved. Your ${name} trial renews on ${date}. We store your renewal date now; email reminders are launching soon, so also set your own calendar alert for the day before.`,
+    `Saved. Your ${name} trial renews on ${date} — we'll email you the day before so you can cancel in time.`,
   savedDevice: (name: string, date: string) =>
-    `Saved on this device. Your ${name} trial renews on ${date}. Email reminders are launching soon, so also set your own calendar alert for the day before.`,
+    `Saved on this device (server unreachable, so no email this time). Your ${name} trial renews on ${date} — set your own calendar alert for the day before.`,
 
   // Share
+  qrShow: "Share QR code",
+  qrScan: "Scan to open TrialCover",
+  qrDownload: "Download QR (SVG)",
   linkCopied: "Link copied",
   shareTitle: "TrialCover — free trials that cover your deadline",
   shareText:
@@ -294,7 +297,7 @@ const zh: Strings = {
     },
     {
       q: "续费提醒怎么工作？",
-      a: "告诉我们你开始试用的那天，我们会存下续费日期。邮件提醒即将上线；在此之前，保存的日期会显示给你，方便你自己设日历提醒。",
+      a: "告诉我们你开始试用的那天和你的邮箱。我们会在续费前一天发邮件，写明最晚取消日期，赶得及取消、一分钱不用付。",
     },
     {
       q: "如果我的工作类型不在列表里？",
@@ -393,20 +396,23 @@ const zh: Strings = {
   remindButton: "续费前提醒我",
 
   reminderIntro: (name: string) =>
-    `提醒会在你的 ${name} 试用续费之前触发——赶得及在下面的续费日期之前取消。邮件提醒即将上线；在此之前你的提醒会被保存，你也应该自己在前一天设一个日历提醒。`,
+    `我们会在你的 ${name} 试用续费前一天发邮件提醒你——赶得及在下面的续费日期之前取消，一分钱不用付。`,
   emailLabel: "邮箱",
   startDateLabel: "试用开始日期",
   renewsOn: (days: number, date: string) =>
-    `${days} 天试用将于 ${date} 续费。我们会存下你的续费日期；邮件提醒即将上线。`,
+    `${days} 天试用将于 ${date} 续费。我们会在前一天发邮件提醒你。`,
   pickStart: "选你开始试用的那天。",
   errEmail: "请输入有效的邮箱地址。",
   saveReminder: "保存续费提醒",
   saving: "保存中…",
   savedConvex: (name: string, date: string) =>
-    `已保存。你的 ${name} 试用将于 ${date} 续费。我们现在会存下你的续费日期；邮件提醒即将上线，所以也请你自己在前一天设一个日历提醒。`,
+    `已保存。你的 ${name} 试用将于 ${date} 续费——我们会在前一天发邮件提醒你及时取消。`,
   savedDevice: (name: string, date: string) =>
-    `已保存在这台设备上。你的 ${name} 试用将于 ${date} 续费。邮件提醒即将上线，所以也请你自己在前一天设一个日历提醒。`,
+    `已保存在这台设备上（服务器连不上，这次没有邮件）。你的 ${name} 试用将于 ${date} 续费——请自己在前一天设一个日历提醒。`,
 
+  qrShow: "分享二维码",
+  qrScan: "扫码打开 TrialCover",
+  qrDownload: "下载二维码 (SVG)",
   linkCopied: "链接已复制",
   shareTitle: "TrialCover — 能覆盖你截止日期的免费试用",
   shareText:
