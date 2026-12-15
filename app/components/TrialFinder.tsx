@@ -318,6 +318,7 @@ export default function TrialFinder() {
                 deadline={search.deadline}
                 currency={currency}
                 ratesState={ratesState}
+                noCardOnly={noCardOnly}
                 topPick
               />
             </div>
@@ -335,6 +336,7 @@ export default function TrialFinder() {
                     deadline={search.deadline}
                     currency={currency}
                     ratesState={ratesState}
+                    noCardOnly={noCardOnly}
                     index={index + 1}
                   />
                 ))}
@@ -357,6 +359,7 @@ export default function TrialFinder() {
                     deadline={search.deadline}
                     currency={currency}
                     ratesState={ratesState}
+                    noCardOnly={noCardOnly}
                     index={index}
                   />
                 ))}
@@ -447,7 +450,7 @@ function Badge({
   tone,
   children,
 }: {
-  tone: "good" | "warn" | "bad" | "neutral";
+  tone: "good" | "warn" | "bad" | "neutral" | "unknown";
   children: React.ReactNode;
 }) {
   const styles = {
@@ -455,6 +458,9 @@ function Badge({
     warn: "border-amber-400/40 text-amber-300",
     bad: "border-red-400/40 text-red-300",
     neutral: "border-line text-muted",
+    // Unverified flags get a filled amber treatment so they can never
+    // be mistaken for a confirmed "no card needed" at a glance.
+    unknown: "border-amber-400 bg-amber-400/20 font-semibold text-amber-200",
   } as const;
   return (
     <span
@@ -473,6 +479,7 @@ function ToolCard({
   ratesState,
   topPick = false,
   index = 0,
+  noCardOnly = false,
 }: {
   ranked: RankedTool;
   today: string;
@@ -482,6 +489,10 @@ function ToolCard({
   topPick?: boolean;
   // Position in the results list, for staggered entrance delay.
   index?: number;
+  // Whether the no-card filter is on: unverified-card tools that stay
+  // visible under it get extra labelling so they are not read as
+  // confirmed no-card (feedback from @ruizhe on CapCut).
+  noCardOnly?: boolean;
 }) {
   const { tool, coverage } = ranked;
   const { lang, t } = useLanguage();
@@ -503,7 +514,11 @@ function ToolCard({
       className={
         topPick
           ? "top-pick-card rounded-2xl border-2 border-accent bg-accent/5 p-5 sm:p-6"
-          : "card-in rounded-2xl border border-line bg-surface p-4 transition-colors duration-300 hover:border-accent/35 sm:p-5"
+          : `card-in rounded-2xl border bg-surface p-4 transition-colors duration-300 sm:p-5 ${
+              noCardOnly && tool.cardRequired === "unknown"
+                ? "border-dashed border-amber-400/60"
+                : "border-line hover:border-accent/35"
+            }`
       }
     >
       {topPick && (
@@ -580,7 +595,7 @@ function ToolCard({
           <Badge tone="good">{t.noCardNeeded}</Badge>
         )}
         {tool.cardRequired === "unknown" && (
-          <Badge tone="warn">{t.cardUnknown}</Badge>
+          <Badge tone="unknown">{t.cardUnknown}</Badge>
         )}
         {tool.autoRenew === "yes" && tool.trialDays > 0 && (
           <Badge tone="bad">
@@ -597,6 +612,12 @@ function ToolCard({
           <Badge tone="good">{t.noAutoRenewal}</Badge>
         )}
       </div>
+
+      {noCardOnly && tool.cardRequired === "unknown" && (
+        <p className="body-5 mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 p-2.5 text-amber-200">
+          {t.unknownUnderNoCard}
+        </p>
+      )}
 
       <p className="body-5 mt-3 text-muted">
         {priceLine(tool, currency, ratesState, t)}

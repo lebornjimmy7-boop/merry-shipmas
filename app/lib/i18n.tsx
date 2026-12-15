@@ -182,7 +182,9 @@ const en = {
     } short of your ${deadline} deadline`,
   cardRequired: "Card required",
   noCardNeeded: "No card needed",
-  cardUnknown: "Card requirement unknown — check before signing up",
+  cardUnknown: "⚠ Card requirement UNVERIFIED — may still need a card",
+  unknownUnderNoCard:
+    "Shown under the no-card filter only because its card requirement is unverified — unlike confirmed no-card tools, it may ask for a card at signup.",
   autoRenewTrial: (date: string) =>
     `Auto-renews after the trial — cancel before ${date} if you start today`,
   autoRenewPaid: "Paid plan auto-renews if you upgrade",
@@ -369,7 +371,9 @@ const zh: Strings = {
     `${days} 天试用，今天开始到 ${end} 结束——比你 ${deadline} 的截止日期差 ${short} 天`,
   cardRequired: "需要绑卡",
   noCardNeeded: "不用绑卡",
-  cardUnknown: "绑卡要求未知——注册前请先检查",
+  cardUnknown: "⚠ 绑卡要求未核实——可能仍需绑卡",
+  unknownUnderNoCard:
+    "它出现在「不用绑卡」筛选里，只是因为绑卡要求未核实——与确认不用绑卡的工具不同，注册时可能仍会要求绑卡。",
   autoRenewTrial: (date: string) =>
     `试用后自动续费——今天开始的话，请在 ${date} 之前取消`,
   autoRenewPaid: "升级付费版后会自动续费",
