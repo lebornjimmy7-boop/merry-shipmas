@@ -39,7 +39,7 @@ const en = {
   heroBody:
     "Tell TrialCover when your work is due and what you are making. It finds free trials and free tiers that last through that date, with card and auto-renewal traps flagged before you sign up.",
   heroCta: "Find trials that cover my deadline",
-  heroCaption: "37 tools verified against official pricing pages · Dec 10, 2026",
+  heroCaption: "AI searches the live web for your specific need · 37-tool verified library as backup",
   findHeading: "When is it due?",
   findSub: "One deadline, one direction. That is all it takes.",
   tagline: ["Start the trial today.", "Finish before it charges you."],
@@ -221,6 +221,24 @@ const en = {
   savedDevice: (name: string, date: string) =>
     `Saved on this device (server unreachable, so no email this time). Your ${name} trial renews on ${date} — set your own calendar alert for the day before.`,
 
+  // AI thinking + live web search
+  aiSearching: "AI is thinking and searching the live web for trials that fit\u2026",
+  aiUnderstood: (task: string) => `AI understood: ${task}`,
+  aiKeywords: "Keywords",
+  aiWebBadge: "Found live on the web",
+  aiLibraryBadge: "Verified library",
+  aiMatchedTags: (tags: string) => `Matches: ${tags}`,
+  aiTermsPageChecked: (date: string) =>
+    `Terms checked on the official page \u00b7 ${date}`,
+  aiTermsSearchOnly: (date: string) =>
+    `From live web search ${date} \u2014 confirm terms on the official page before signing up`,
+  aiTrialUnknown: "Trial length unverified \u2014 check the official page",
+  aiPriceAfter: (price: string) => `After trial: ${price}`,
+  aiSearchFailed:
+    "Live AI search did not return this time \u2014 showing the verified library below.",
+  aiNoExact:
+    "No exact match in the verified library for this specific need \u2014 live web results are ranked first.",
+
   // Share
   qrShow: "Share QR code",
   qrScan: "Scan to open TrialCover",
@@ -240,7 +258,7 @@ const zh: Strings = {
   heroBody:
     "告诉 TrialCover 你的工作哪天到期、你在做什么。它会找出能撑到那天的免费试用和免费版，并在你注册之前标清绑卡和自动续费的坑。",
   heroCta: "找能覆盖我截止日期的试用",
-  heroCaption: "37 个工具已对照官网定价页核实 · 2026 年 12 月 10 日",
+  heroCaption: "AI 按你的具体需求联网搜索 · 37 个已核实工具库兜底",
   findHeading: "什么时候到期？",
   findSub: "一个截止日期，一个方向，就够了。",
   tagline: ["今天 开始 试用。", "在 它 扣费 之前 做完。"],
@@ -409,6 +427,20 @@ const zh: Strings = {
     `已保存。你的 ${name} 试用将于 ${date} 续费——我们会在前一天发邮件提醒你及时取消。`,
   savedDevice: (name: string, date: string) =>
     `已保存在这台设备上（服务器连不上，这次没有邮件）。你的 ${name} 试用将于 ${date} 续费——请自己在前一天设一个日历提醒。`,
+
+  aiSearching: "AI 正在思考并联网搜索对口的免费试用\u2026",
+  aiUnderstood: (task: string) => `AI 理解：${task}`,
+  aiKeywords: "关键词",
+  aiWebBadge: "联网实时找到",
+  aiLibraryBadge: "已核实工具库",
+  aiMatchedTags: (tags: string) => `匹配：${tags}`,
+  aiTermsPageChecked: (date: string) => `条款已在官网页核对 \u00b7 ${date}`,
+  aiTermsSearchOnly: (date: string) =>
+    `来自 ${date} 联网搜索\u2014\u2014注册前请在官网页确认条款`,
+  aiTrialUnknown: "试用天数未核实\u2014\u2014请看官网页",
+  aiPriceAfter: (price: string) => `试用后：${price}`,
+  aiSearchFailed: "这次联网 AI 搜索没返回\u2014\u2014下面显示已核实工具库结果。",
+  aiNoExact: "已核实工具库里没有完全对口的\u2014\u2014联网结果排在前面。",
 
   qrShow: "分享二维码",
   qrScan: "扫码打开 TrialCover",

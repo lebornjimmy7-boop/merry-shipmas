@@ -12,4 +12,10 @@ crons.daily(
   internal.email.sendDueReminders
 );
 
+crons.daily(
+  "cleanup search data",
+  { hourUTC: 2, minuteUTC: 0 },
+  internal.search.cleanupSearchData
+);
+
 export default crons;

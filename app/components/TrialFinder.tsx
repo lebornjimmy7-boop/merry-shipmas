@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   addDays,
   classifyDirection,
+  daysBetween,
   formatDate,
   recommend,
   todayString,
@@ -31,6 +32,34 @@ import ShareQr from "./ShareQr";
 interface Search {
   deadline: string;
   category: Category | null;
+  text: string;
+}
+
+interface WebPick {
+  name: string;
+  whyEn: string;
+  whyZh: string;
+  trialDays: number | null;
+  freeTier: boolean;
+  cardRequired: "yes" | "no" | "unknown";
+  autoRenew: "yes" | "no" | "unknown";
+  priceAfter: string | null;
+  url: string;
+  sourceUrl: string;
+  termsStatus: "page-checked" | "search-only";
+  relevance: number;
+}
+
+interface AiSearchData {
+  ok: boolean;
+  category: Category | null;
+  taskEn: string;
+  taskZh: string;
+  keywordsEn: string[];
+  keywordsZh: string[];
+  libraryScores: { name: string; score: number; matched: string[] }[];
+  webPicks: WebPick[];
+  checkedAt: string;
 }
 
 // How long to wait for Convex before serving the bundled library /
@@ -69,6 +98,12 @@ export default function TrialFinder() {
   // entrance animations replay each time.
   const [searchCount, setSearchCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [aiSearch, setAiSearch] = useState<{
+    forText: string;
+    loading: boolean;
+    data: AiSearchData | null;
+    reason?: string;
+  } | null>(null);
   const logEvent = useLogEvent();
   const logVisitOnce = useLogVisitOnce();
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -173,9 +208,45 @@ export default function TrialFinder() {
     return recommend(tools, search.deadline, today, { noCardOnly });
   }, [search, tools, today, noCardOnly]);
 
-  // Presentation only: the first-ranked covering tool is shown as the
-  // single top pick, the rest as more options. Ranking is unchanged.
-  const [topPick, ...moreCovering] = results?.covering ?? [];
+  // AI thinking + live web search results merge with the verified
+  // library: on-topic first. Library tools are scored by AI-extracted
+  // keyword <-> fine-tag overlap (server-side); web picks carry an
+  // AI relevance score. Without AI data the original ranking stands.
+  const aiData =
+    aiSearch && search && aiSearch.forText === search.text && !aiSearch.loading
+      ? aiSearch.data
+      : null;
+  const libraryScoreMap = new Map(
+    (aiData?.libraryScores ?? []).map((entry) => [entry.name, entry])
+  );
+  const neededDays = results?.neededDays ?? 0;
+  const visibleWebPicks = (aiData?.webPicks ?? []).filter(
+    (pick) => !noCardOnly || pick.cardRequired !== "yes"
+  );
+  type CoveringItem =
+    | { kind: "lib"; ranked: RankedTool; score: number }
+    | { kind: "web"; pick: WebPick; score: number };
+  const coveringItems: CoveringItem[] = [
+    ...(results?.covering ?? []).map((ranked, index) => ({
+      kind: "lib" as const,
+      ranked,
+      // Verified-library bonus; tag score scaled to relevance range.
+      score: aiData
+        ? Math.min(95, (libraryScoreMap.get(ranked.tool.name)?.score ?? 0) * 3 + 5)
+        : 1000 - index,
+    })),
+    ...visibleWebPicks
+      .filter(
+        (pick) =>
+          pick.freeTier || pick.trialDays === null || pick.trialDays >= neededDays
+      )
+      .map((pick) => ({ kind: "web" as const, pick, score: pick.relevance })),
+  ].sort((a, b) => b.score - a.score);
+  const webTooShort = visibleWebPicks.filter(
+    (pick) =>
+      !pick.freeTier && pick.trialDays !== null && pick.trialDays < neededDays
+  );
+  const [topItem, ...moreItems] = coveringItems;
 
   function runSearch() {
     if (!deadline) {
@@ -187,9 +258,40 @@ export default function TrialFinder() {
       return;
     }
     setError(null);
-    setSearch({ deadline, category: liveCategory });
+    const text = direction.trim();
+    setSearch({ deadline, category: liveCategory, text });
     setSearchCount((count) => count + 1);
     logEvent("search");
+    if (text && today) {
+      setAiSearch({ forText: text, loading: true, data: null });
+      // AI search goes through the Convex HTTP route so the server
+      // can rate-limit by IP and enforce the daily API cap.
+      const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL ?? "";
+      const siteUrl = convexUrl.replace(".convex.cloud", ".convex.site");
+      withTimeout(
+        fetch(`${siteUrl}/searchTrials`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            neededDays: Math.max(0, daysBetween(today, deadline)),
+            noCardOnly,
+          }),
+        }).then((res) => res.json()),
+        120000
+      )
+        .then((data) =>
+          setAiSearch({
+            forText: text,
+            loading: false,
+            data: data.ok ? (data as AiSearchData) : null,
+            reason: typeof data.reason === "string" ? data.reason : undefined,
+          })
+        )
+        .catch(() => setAiSearch({ forText: text, loading: false, data: null }));
+    } else {
+      setAiSearch(null);
+    }
   }
 
   return (
@@ -302,7 +404,7 @@ export default function TrialFinder() {
         <div key={searchCount} ref={resultsRef} className="mt-8 scroll-mt-20">
           <h3 className="title-2 rise-in">
             {t.resultsHeading(
-              results.covering.length,
+              coveringItems.length,
               formatDate(search.deadline, lang),
               search.category ? CATEGORY_LABELS[search.category][lang] : null
             )}
@@ -318,6 +420,34 @@ export default function TrialFinder() {
               {t.nextStepBody}
             </p>
           </div>
+          {aiSearch && aiSearch.forText === search.text && aiSearch.loading && (
+            <p className="body-5 rise-in mt-4 rounded-xl border border-accent/40 bg-accent/10 p-3 text-accent" role="status">
+              {t.aiSearching}
+            </p>
+          )}
+          {aiData && (
+            <div className="rise-in mt-4 rounded-xl border border-line bg-surface p-4">
+              <p className="body-5 text-white">
+                {t.aiUnderstood(lang === "zh" ? aiData.taskZh : aiData.taskEn)}
+              </p>
+              <p className="caption-2 mt-2 flex flex-wrap items-center gap-1.5 text-muted">
+                <span>{t.aiKeywords}:</span>
+                {[...aiData.keywordsEn, ...aiData.keywordsZh].map((kw) => (
+                  <span key={kw} className="rounded-full border border-accent/40 px-2 py-0.5 text-accent">
+                    {kw}
+                  </span>
+                ))}
+              </p>
+              {(aiData.libraryScores[0]?.score ?? 0) < 10 && aiData.webPicks.length > 0 && (
+                <p className="caption-2 mt-2 text-amber-300">{t.aiNoExact}</p>
+              )}
+            </div>
+          )}
+          {aiSearch && aiSearch.forText === search.text && !aiSearch.loading && !aiSearch.data && search.text && (
+            <p className="caption-2 mt-3 text-muted">
+              {t.aiSearchFailed}
+            </p>
+          )}
           <p className="caption-2 mt-1 text-muted">
             {t.neededDays(results.neededDays)}{" "}
             {noCardOnly ? t.rankingNoCard : t.rankingDefault} {t.termsVerified}
@@ -336,51 +466,87 @@ export default function TrialFinder() {
                 : t.ratesApprox}
             </p>
           )}
-          {noCardOnly && results.covering.length === 0 && (
+          {noCardOnly && coveringItems.length === 0 && (
             <p className="body-5 mt-4 text-muted">{t.noNoCardEmpty}</p>
           )}
 
-          {topPick && (
+          {topItem && (
             <div className="mt-5">
-              <ToolCard
-                ranked={topPick}
-                today={today}
-                deadline={search.deadline}
-                currency={currency}
-                ratesState={ratesState}
-                noCardOnly={noCardOnly}
-                topPick
-              />
+              {topItem.kind === "lib" ? (
+                <ToolCard
+                  ranked={topItem.ranked}
+                  today={today}
+                  deadline={search.deadline}
+                  currency={currency}
+                  ratesState={ratesState}
+                  noCardOnly={noCardOnly}
+                  matched={libraryScoreMap.get(topItem.ranked.tool.name)?.matched}
+                  topPick
+                />
+              ) : (
+                <WebPickCard
+                  pick={topItem.pick}
+                  today={today}
+                  deadline={search.deadline}
+                  noCardOnly={noCardOnly}
+                  checkedAt={aiData?.checkedAt ?? ""}
+                  topPick
+                />
+              )}
             </div>
           )}
 
-          {moreCovering.length > 0 && (
+          {moreItems.length > 0 && (
             <>
               <h4 className="title-2 rise-in mt-8">{t.moreOptionsHeading}</h4>
               <div className="mt-4 grid gap-4">
-                {moreCovering.map((ranked, index) => (
-                  <ToolCard
-                    key={ranked.tool._id}
-                    ranked={ranked}
-                    today={today}
-                    deadline={search.deadline}
-                    currency={currency}
-                    ratesState={ratesState}
-                    noCardOnly={noCardOnly}
-                    index={index + 1}
-                  />
-                ))}
+                {moreItems.map((item, index) =>
+                  item.kind === "lib" ? (
+                    <ToolCard
+                      key={item.ranked.tool._id}
+                      ranked={item.ranked}
+                      today={today}
+                      deadline={search.deadline}
+                      currency={currency}
+                      ratesState={ratesState}
+                      noCardOnly={noCardOnly}
+                      matched={libraryScoreMap.get(item.ranked.tool.name)?.matched}
+                      index={index + 1}
+                    />
+                  ) : (
+                    <WebPickCard
+                      key={`web:${item.pick.name}`}
+                      pick={item.pick}
+                      today={today}
+                      deadline={search.deadline}
+                      noCardOnly={noCardOnly}
+                      checkedAt={aiData?.checkedAt ?? ""}
+                      index={index + 1}
+                    />
+                  )
+                )}
               </div>
             </>
           )}
 
-          {results.tooShort.length > 0 && (
+          {(results.tooShort.length > 0 || webTooShort.length > 0) && (
             <>
               <h3 className="title-2 rise-in mt-10">{t.tooShortHeading}</h3>
               <p className="caption-2 mt-1 text-muted">
                 {t.tooShortSub(formatDate(search.deadline, lang))}
               </p>
               <div className="mt-5 grid gap-4 opacity-80">
+                {webTooShort.map((pick, index) => (
+                  <WebPickCard
+                    key={`web-short:${pick.name}`}
+                    pick={pick}
+                    today={today}
+                    deadline={search.deadline}
+                    noCardOnly={noCardOnly}
+                    checkedAt={aiData?.checkedAt ?? ""}
+                    index={index}
+                  />
+                ))}
                 {results.tooShort.map((ranked, index) => (
                   <ToolCard
                     key={ranked.tool._id}
@@ -405,6 +571,137 @@ export default function TrialFinder() {
         </div>
       )}
     </div>
+  );
+}
+
+// Live web-search pick: same card language as library tools, but
+// terms come from today's web search (page-checked when possible)
+// and unverified values are labelled unknown, never dressed up.
+function WebPickCard({
+  pick,
+  today,
+  deadline,
+  noCardOnly = false,
+  checkedAt,
+  topPick = false,
+  index = 0,
+}: {
+  pick: WebPick;
+  today: string;
+  deadline: string;
+  noCardOnly?: boolean;
+  checkedAt: string;
+  topPick?: boolean;
+  index?: number;
+}) {
+  const { lang, t } = useLanguage();
+  const why = lang === "zh" ? pick.whyZh || pick.whyEn : pick.whyEn || pick.whyZh;
+  const needed = Math.max(0, daysBetween(today, deadline));
+  const covers =
+    pick.freeTier || (pick.trialDays !== null && pick.trialDays >= needed);
+  const tooShort =
+    !pick.freeTier && pick.trialDays !== null && pick.trialDays < needed;
+  return (
+    <article
+      style={
+        topPick ? undefined : { animationDelay: `${Math.min(index, 8) * 80}ms` }
+      }
+      className={
+        topPick
+          ? "top-pick-card rounded-2xl border-2 border-accent bg-accent/5 p-5 sm:p-6"
+          : `card-in rounded-2xl border bg-surface p-4 transition-colors duration-300 sm:p-5 ${
+              noCardOnly && pick.cardRequired === "unknown"
+                ? "border-dashed border-amber-400/60"
+                : "border-line hover:border-accent/35"
+            }`
+      }
+    >
+      {topPick && (
+        <p className="mb-3">
+          <span className="body-3 badge-pop inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 font-semibold text-ink shadow-[0_0_20px_rgba(125,211,252,0.45)]">
+            {t.topPickTitle}
+          </span>
+        </p>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h4 className={topPick ? "heading-3" : "title-2"}>{pick.name}</h4>
+          <p className="body-5 mt-1 text-muted">{why}</p>
+          <p className="caption-2 mt-1 text-accent">{t.aiWebBadge}</p>
+        </div>
+        {pick.freeTier && <Badge tone="good">{t.freeTierBadge}</Badge>}
+        {!pick.freeTier && pick.trialDays !== null && covers && (
+          <Badge tone="good">
+            {t.trialCoversBadge(
+              pick.trialDays,
+              formatDate(addDays(today, pick.trialDays), lang)
+            )}
+          </Badge>
+        )}
+        {tooShort && pick.trialDays !== null && (
+          <Badge tone="bad">
+            {t.tooShortBadge(
+              pick.trialDays,
+              formatDate(addDays(today, pick.trialDays), lang),
+              needed - pick.trialDays,
+              formatDate(deadline, lang)
+            )}
+          </Badge>
+        )}
+        {!pick.freeTier && pick.trialDays === null && (
+          <Badge tone="unknown">{t.aiTrialUnknown}</Badge>
+        )}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {pick.cardRequired === "yes" && <Badge tone="warn">{t.cardRequired}</Badge>}
+        {pick.cardRequired === "no" && <Badge tone="good">{t.noCardNeeded}</Badge>}
+        {pick.cardRequired === "unknown" && (
+          <Badge tone="unknown">{t.cardUnknown}</Badge>
+        )}
+        {pick.autoRenew === "yes" && pick.trialDays !== null && (
+          <Badge tone="bad">
+            {t.autoRenewTrial(formatDate(addDays(today, pick.trialDays), lang))}
+          </Badge>
+        )}
+        {pick.autoRenew === "unknown" && pick.trialDays !== null && (
+          <Badge tone="warn">{t.autoRenewUnknown}</Badge>
+        )}
+        {pick.autoRenew === "no" && <Badge tone="good">{t.noAutoRenewal}</Badge>}
+      </div>
+      {noCardOnly && pick.cardRequired === "unknown" && (
+        <p className="body-5 mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 p-2.5 text-amber-200">
+          {t.unknownUnderNoCard}
+        </p>
+      )}
+      {pick.priceAfter && (
+        <p className="body-5 mt-3 text-muted">{t.aiPriceAfter(pick.priceAfter)}</p>
+      )}
+      <p className="caption-4 mt-3 text-muted">
+        {pick.termsStatus === "page-checked"
+          ? t.aiTermsPageChecked(formatDate(checkedAt || today, lang))
+          : t.aiTermsSearchOnly(formatDate(checkedAt || today, lang))}{" "}
+        <a
+          href={pick.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-accent underline-offset-2 hover:underline"
+        >
+          {t.source}
+        </a>
+      </p>
+      <div className="mt-4">
+        <a
+          href={pick.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`button-md btn-shine inline-flex items-center justify-center rounded-lg bg-accent font-semibold text-ink shadow-[0_0_22px_rgba(125,211,252,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_0_34px_rgba(125,211,252,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] ${
+            topPick ? "min-h-12 px-8 py-3" : "min-h-11 px-6 py-3"
+          }`}
+        >
+          {t.signUpAt(pick.name)}
+        </a>
+      </div>
+    </article>
   );
 }
 
@@ -511,6 +808,7 @@ function ToolCard({
   topPick = false,
   index = 0,
   noCardOnly = false,
+  matched,
 }: {
   ranked: RankedTool;
   today: string;
@@ -524,6 +822,8 @@ function ToolCard({
   // visible under it get extra labelling so they are not read as
   // confirmed no-card (feedback from @ruizhe on CapCut).
   noCardOnly?: boolean;
+  // AI-extracted keywords that matched this tool's fine tags.
+  matched?: string[];
 }) {
   const { tool, coverage } = ranked;
   const { lang, t } = useLanguage();
@@ -570,6 +870,11 @@ function ToolCard({
         <div>
           <h4 className={topPick ? "heading-3" : "title-2"}>{tool.name}</h4>
           <p className="body-5 mt-1 text-muted">{useCase}</p>
+          {matched && matched.length > 0 && (
+            <p className="caption-2 mt-1 text-accent">
+              {t.aiLibraryBadge} · {t.aiMatchedTags(matched.join(" / "))}
+            </p>
+          )}
         </div>
         {coverage.kind === "trial-covers" && (
           <Badge tone="good">

@@ -36,6 +36,26 @@ export default defineSchema({
   // Lightweight first-party usage counting (no third-party analytics,
   // no personal data): one row per visit / search / reminder saved.
   // Read totals with the internal `events:counts` query.
+  // 24h cache for AI web searches (convex/search.ts), keyed by
+  // normalized need + needed days + no-card flag. Payload is the
+  // JSON SearchResult; saves repeat ASI:One calls.
+  searchCache: defineTable({
+    key: v.string(),
+    payload: v.string(),
+    createdAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  // Lightweight demand dataset: one row per distinct query term,
+  // counted, with extracted keywords + result products. No IP or
+  // personal data stored.
+  searchTerms: defineTable({
+    term: v.string(),
+    count: v.number(),
+    lastSeen: v.number(),
+    keywords: v.array(v.string()),
+    products: v.array(v.string()),
+  }).index("by_term", ["term"]),
+
   events: defineTable({
     type: v.union(
       v.literal("visit"),

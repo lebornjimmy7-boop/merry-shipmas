@@ -115,5 +115,14 @@ exact number of days short. Unknown flags are shown as unknown.
 ## Notes
 
 - No secrets in the repo; the only env var is `NEXT_PUBLIC_CONVEX_URL`.
-- Claiming in v1 is signup link + guidance; form-filling automation and
-  live search for uncommon tools come later. No fake AI calls.
+- Live AI search (2026-12-17): typing a specific need runs
+  `convex/search.ts` via the `/searchTrials` HTTP route — ASI:One
+  asi1-mini parses the need, extracts bilingual keywords, scores the
+  37-tool library by keyword/tag overlap (`convex/toolTags.ts`), then
+  uses ASI:One hosted web search to find specific products with a
+  free trial / free tier, fetches source pages to check claimed
+  terms (unconfirmed stays unknown), and merges results on-topic
+  first. 24h result cache (`searchCache`), query-term aggregates
+  (`searchTerms`, no IP/personal data). Kill switch: set Convex env
+  `SEARCH_AI_ENABLED=false` to stop all paid API calls (static
+  library only); remove it or set `true` to re-enable.
