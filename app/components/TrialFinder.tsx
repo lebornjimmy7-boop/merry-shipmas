@@ -77,6 +77,70 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
+// Big, unmissable loading banner while the AI live-web search runs
+// (6-11s typical). Steps advance on a timer mirroring the server
+// pipeline: keyword extraction -> web search -> terms check.
+function AiSearchingBanner({ t }: { t: Strings }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const a = window.setTimeout(() => setStep(1), 2500);
+    const b = window.setTimeout(() => setStep(2), 6000);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, []);
+  const steps = [t.aiStepKeywords, t.aiStepWeb, t.aiStepTerms];
+  return (
+    <div
+      className="ai-search-banner mt-4 rounded-2xl border-2 border-accent/70 bg-accent/15 p-5"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className="h-8 w-8 shrink-0 animate-spin rounded-full border-[3px] border-accent/30 border-t-accent"
+        />
+        <p className="text-xl font-semibold leading-7 text-white sm:text-2xl">
+          {t.aiSearching}
+        </p>
+      </div>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        <div className="ai-search-bar h-full w-1/3 rounded-full bg-accent" />
+      </div>
+      <ol className="mt-4 space-y-2">
+        {steps.map((label, i) => (
+          <li
+            key={label}
+            className={
+              i < step
+                ? "body-3 flex items-center gap-2 text-muted line-through decoration-accent/60"
+                : i === step
+                  ? "body-2 flex items-center gap-2 text-white"
+                  : "body-3 flex items-center gap-2 text-muted/60"
+            }
+          >
+            <span
+              aria-hidden
+              className={
+                i === step
+                  ? "ai-dot h-2.5 w-2.5 shrink-0 rounded-full bg-accent"
+                  : i < step
+                    ? "h-2.5 w-2.5 shrink-0 rounded-full bg-accent/70"
+                    : "h-2.5 w-2.5 shrink-0 rounded-full bg-white/20"
+              }
+            />
+            {label}
+            {i < step && <span aria-hidden className="text-accent">✓</span>}
+          </li>
+        ))}
+      </ol>
+      <p className="caption-2 mt-3 text-muted">{t.aiSearchingHint}</p>
+    </div>
+  );
+}
+
 export default function TrialFinder() {
   const { lang, t } = useLanguage();
   // "Today" comes from the client clock after hydration: Next
@@ -421,9 +485,7 @@ export default function TrialFinder() {
             </p>
           </div>
           {aiSearch && aiSearch.forText === search.text && aiSearch.loading && (
-            <p className="body-5 rise-in mt-4 rounded-xl border border-accent/40 bg-accent/10 p-3 text-accent" role="status">
-              {t.aiSearching}
-            </p>
+            <AiSearchingBanner t={t} />
           )}
           {aiData && (
             <div className="rise-in mt-4 rounded-xl border border-line bg-surface p-4">

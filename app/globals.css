@@ -208,6 +208,46 @@ html {
   }
 }
 
+/* AI live-search loading banner: indeterminate progress sweep +
+   pulsing step dots, so the wait is unmissable. */
+@keyframes ai-search-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+.ai-search-bar {
+  animation: ai-search-sweep 1.6s ease-in-out infinite;
+}
+@keyframes ai-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+.ai-dot {
+  animation: ai-dot-pulse 1.2s ease-in-out infinite;
+}
+.ai-search-banner {
+  animation:
+    rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both,
+    glow-pulse 2.4s ease-in-out 0.5s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-search-bar,
+  .ai-dot,
+  .ai-search-banner {
+    animation: none;
+  }
+}
+
 /* Primary buttons: light sweep across on hover. */
 .btn-shine {
   position: relative;

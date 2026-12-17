@@ -223,6 +223,10 @@ const en = {
 
   // AI thinking + live web search
   aiSearching: "AI is thinking and searching the live web for trials that fit\u2026",
+  aiStepKeywords: "Pulling out your exact keywords",
+  aiStepWeb: "Searching the live web for free trials",
+  aiStepTerms: "Checking trial terms on official pages",
+  aiSearchingHint: "Library picks below are instant — live web results merge in when ready.",
   aiUnderstood: (task: string) => `AI understood: ${task}`,
   aiKeywords: "Keywords",
   aiWebBadge: "Found live on the web",
@@ -429,6 +433,10 @@ const zh: Strings = {
     `已保存在这台设备上（服务器连不上，这次没有邮件）。你的 ${name} 试用将于 ${date} 续费——请自己在前一天设一个日历提醒。`,
 
   aiSearching: "AI 正在思考并联网搜索对口的免费试用\u2026",
+  aiStepKeywords: "提炼你的确切关键词",
+  aiStepWeb: "联网搜索免费试用",
+  aiStepTerms: "在官网页核对试用条款",
+  aiSearchingHint: "下方工具库结果即时显示——联网结果好了会自动合并进来。",
   aiUnderstood: (task: string) => `AI 理解：${task}`,
   aiKeywords: "关键词",
   aiWebBadge: "联网实时找到",
