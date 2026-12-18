@@ -3,6 +3,8 @@ import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { TOOL_SEED } from "./toolSeedData";
 import { TOOL_TAGS } from "./toolTags";
+const normalizedName = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, " ").replace(/\.(io|com|app|ai|co|net|org)\b/g, " ").replace(/[^a-z0-9]+/g, "");
+const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
 // AI thinking + live web search (jimmy's 2026-12-17 requirement).
 //
@@ -423,7 +425,7 @@ export const searchTrials = internalAction({
     const text = args.text.trim().slice(0, 500);
     if (!text) return EMPTY;
     const neededDays = Math.max(0, Math.min(365, Math.round(args.neededDays)));
-    const cacheKey = `v3|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
+      const cacheKey = `v4|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
 
     // One-key kill switch: SEARCH_AI_ENABLED=false in Convex env
     // stops all paid API calls; search falls back to static library.
@@ -533,25 +535,23 @@ export const searchTrials = internalAction({
     );
     const webParsed = webReply ? parseJsonLoose(webReply.content) : null;
     const rawPicks =
-      webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
-    const libraryLower = new Set(TOOL_SEED.map((t) => t.name.toLowerCase()));
-    const seen = new Set<string>();
-    const webPicks: SearchResult["webPicks"] = [];
+     webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
+ webParsed.picks : [];
+const libraryKeys = TOOL_SEED.map((t) => normalizedName(t.name));
+const libraryHosts = new Set(TOOL_SEED.flatMap((t) => [hostOf(t.signupUrl), hostOf(t.source)]).filter(Boolean));
+const seen = new Set<string>();
+const webPicks: SearchResult["webPicks"] = [];
     for (const raw of rawPicks as Record<string, unknown>[]) {
       const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 80) : "";
       const url = httpUrl(raw.url);
-      const sourceUrl = httpUrl(raw.sourceUrl) ?? url;
-      if (!name || !url || !sourceUrl) continue;
-      const lower = name.toLowerCase();
-      if (
-        seen.has(lower) ||
-        [...libraryLower].some(
-          (lib) => lower === lib || lower.startsWith(`${lib} `) || lower.startsWith(`${lib}(`)
-        )
-      )
-        continue;
-      seen.add(lower);
-      const trialDays =
+   const sourceUrl = httpUrl(raw.sourceUrl) ?? url;
+   const nameKey = normalizedName(name);
+const host = hostOf(url);
+const hostLabel = host.split(".")[0].replace(/[^a-z0-9]/g, "");
+const key = nameKey + "|" + host;
+if (!name || !url || seen.has(key) || seen.has(nameKey) || (libraryHosts.has(host) && libraryKeys.includes(hostLabel)) || libraryKeys.some((lib) => nameKey === lib || (lib.length >= 3 && nameKey.startsWith(lib)))) continue;
+seen.add(key); seen.add(nameKey);
+const trialDays =
         typeof raw.trialDays === "number" &&
         raw.trialDays > 0 &&
         raw.trialDays <= 365
