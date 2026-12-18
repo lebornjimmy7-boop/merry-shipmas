@@ -536,8 +536,7 @@ export const searchTrials = internalAction({
     const webParsed = webReply ? parseJsonLoose(webReply.content) : null;
     const rawPicks =
      webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
-webParsed.picks : [];
-const libraryKeys = TOOL_SEED.map((t) => normalizedName(t.name));
+ const libraryKeys = TOOL_SEED.map((t) => normalizedName(t.name));
 const libraryHosts = new Set(TOOL_SEED.flatMap((t) => [hostOf(t.signupUrl), hostOf(t.source)]).filter(Boolean));
  const seen = new Set<string>();
 const webPicks: SearchResult["webPicks"] = [];
