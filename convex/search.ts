@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { TOOL_SEED } from "./toolSeedData";
 import { TOOL_TAGS } from "./toolTags";
 const normalizedName = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, " ").replace(/\.(io|com|app|ai|co|net|org)\b/g, " ").replace(/[^a-z0-9]+/g, "");
-const hostOf = (u: string | null | undefined) => { try { return new URL(u?? ").hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
+const hostOf = (u: string | null | undefined) => { try { return new URL(u?? "").hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 
 // AI thinking + live web search (jimmy's 2026-12-17 requirement).
 //
