@@ -494,7 +494,9 @@ export default function TrialFinder() {
               </p>
               <p className="caption-2 mt-2 flex flex-wrap items-center gap-1.5 text-muted">
                 <span>{t.aiKeywords}:</span>
-                {[...aiData.keywordsEn, ...aiData.keywordsZh].map((kw) => (
+                {(lang === "zh" ? aiData.keywordsZh : aiData.keywordsEn)
+                  .slice(0, 3)
+                  .map((kw) => (
                   <span key={kw} className="rounded-full border border-accent/40 px-2 py-0.5 text-accent">
                     {kw}
                   </span>
@@ -934,7 +936,7 @@ function ToolCard({
           <p className="body-5 mt-1 text-muted">{useCase}</p>
           {matched && matched.length > 0 && (
             <p className="caption-2 mt-1 text-accent">
-              {t.aiLibraryBadge} · {t.aiMatchedTags(matched.join(" / "))}
+              {t.aiLibraryBadge} · {t.aiMatchedTags(matched.slice(0, 2).join(" / "))}
             </p>
           )}
         </div>

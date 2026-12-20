@@ -425,7 +425,7 @@ export const searchTrials = internalAction({
     const text = args.text.trim().slice(0, 500);
     if (!text) return EMPTY;
     const neededDays = Math.max(0, Math.min(365, Math.round(args.neededDays)));
-      const cacheKey = `v4|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
+      const cacheKey = `v5|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
 
     // One-key kill switch: SEARCH_AI_ENABLED=false in Convex env
     // stops all paid API calls; search falls back to static library.
@@ -537,6 +537,13 @@ export const searchTrials = internalAction({
     const rawPicks =
      webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
  const libraryKeys = TOOL_SEED.map((t) => normalizedName(t.name));
+// Word tokens of library names (e.g. "filmora" from "Wondershare
+// Filmora") so a web pick named just "Filmora" still dedupes.
+const libraryTokens = new Set(
+  TOOL_SEED.flatMap((t) =>
+    t.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 5)
+  )
+);
 const libraryHosts = new Set(TOOL_SEED.flatMap((t) => [hostOf(t.signupUrl), hostOf(t.source)]).filter(Boolean));
  const seen = new Set<string>();
 const webPicks: SearchResult["webPicks"] = [];
@@ -548,7 +555,7 @@ const webPicks: SearchResult["webPicks"] = [];
 const host = hostOf(url);
 const hostLabel = host.split(".")[0].replace(/[^a-z0-9]/g, "");
 const key = nameKey + "|" + host;
-if (!name || !url || seen.has(key) || seen.has(nameKey) || (libraryHosts.has(host) && libraryKeys.includes(hostLabel)) || libraryKeys.some((lib) => nameKey === lib || (lib.length >= 3 && nameKey.startsWith(lib)))) continue;
+if (!name || !url || seen.has(key) || seen.has(nameKey) || libraryTokens.has(nameKey) || (libraryHosts.has(host) && (libraryKeys.includes(hostLabel) || libraryTokens.has(hostLabel))) || libraryKeys.some((lib) => nameKey === lib || (lib.length >= 3 && nameKey.startsWith(lib)) || (nameKey.length >= 5 && lib.endsWith(nameKey)))) continue;
 seen.add(key); seen.add(nameKey);
 const trialDays =
         typeof raw.trialDays === "number" &&
