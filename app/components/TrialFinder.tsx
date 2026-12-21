@@ -9,6 +9,7 @@ import {
   classifyDirection,
   daysBetween,
   formatDate,
+  hasStudentPlan,
   recommend,
   todayString,
   type Category,
@@ -16,6 +17,13 @@ import {
   type Tool,
 } from "../lib/recommend";
 import { SEED_VERIFIED_AT, bundledTools } from "../lib/toolLibrary";
+import {
+  STUDY_PRESETS,
+  cancelEventFor,
+  downloadCancelIcs,
+  googleCalendarCancelUrl,
+  type StudyPreset,
+} from "../lib/study";
 import {
   CURRENCIES,
   formatConverted,
@@ -156,6 +164,15 @@ export default function TrialFinder() {
   const [direction, setDirection] = useState("");
   const [chip, setChip] = useState<Category | null>(null);
   const [noCardOnly, setNoCardOnly] = useState(false);
+  // Student-plan mode: "first" ranks student plans ahead (study
+  // presets), "only" filters to student price / free student plan
+  // tools (the toggle). One state so the two never fight.
+  const [studentMode, setStudentMode] = useState<"off" | "first" | "only">(
+    "off"
+  );
+  const [activePreset, setActivePreset] = useState<StudyPreset["id"] | null>(
+    null
+  );
   const { currency, setCurrency, ratesState } = useCurrency();
   const [search, setSearch] = useState<Search | null>(null);
   // Incremented per search so the results block remounts and its
@@ -269,8 +286,12 @@ export default function TrialFinder() {
 
   const results = useMemo(() => {
     if (!search || !today) return null;
-    return recommend(tools, search.deadline, today, { noCardOnly });
-  }, [search, tools, today, noCardOnly]);
+    return recommend(tools, search.deadline, today, {
+      noCardOnly,
+      studentOnly: studentMode === "only",
+      studentPlanFirst: studentMode !== "off",
+    });
+  }, [search, tools, today, noCardOnly, studentMode]);
 
   // AI thinking + live web search results merge with the verified
   // library: on-topic first. Library tools are scored by AI-extracted
@@ -285,7 +306,12 @@ export default function TrialFinder() {
   );
   const neededDays = results?.neededDays ?? 0;
   const visibleWebPicks = (aiData?.webPicks ?? []).filter(
-    (pick) => !noCardOnly || pick.cardRequired !== "yes"
+    (pick) =>
+      (!noCardOnly || pick.cardRequired !== "yes") &&
+      // Web picks carry no verified student-plan data; under the
+      // student-only filter they would be guesses, so they hide
+      // (the hint under the toggle says so).
+      studentMode !== "only"
   );
   type CoveringItem =
     | { kind: "lib"; ranked: RankedTool; score: number }
@@ -295,9 +321,17 @@ export default function TrialFinder() {
       kind: "lib" as const,
       ranked,
       // Verified-library bonus; tag score scaled to relevance range.
-      score: aiData
-        ? Math.min(95, (libraryScoreMap.get(ranked.tool.name)?.score ?? 0) * 3 + 5)
-        : 1000 - index,
+      // Student-plan-first adds a boost so verified student plans
+      // surface ahead of equally relevant web picks too.
+      score:
+        (aiData
+          ? Math.min(95, (libraryScoreMap.get(ranked.tool.name)?.score ?? 0) * 3 + 5)
+          : 1000 - index) +
+        (studentMode !== "off" && hasStudentPlan(ranked.tool)
+          ? aiData
+            ? 25
+            : 500
+          : 0),
     })),
     ...visibleWebPicks
       .filter(
@@ -312,18 +346,27 @@ export default function TrialFinder() {
   );
   const [topItem, ...moreItems] = coveringItems;
 
-  function runSearch() {
-    if (!deadline) {
+  function runSearch(overrides?: {
+    deadline: string;
+    direction: string;
+    category: Category | null;
+  }) {
+    const effectiveDeadline = overrides?.deadline ?? deadline;
+    if (!effectiveDeadline) {
       setError(t.errPickDeadline);
       return;
     }
-    if (today && deadline < today) {
+    if (today && effectiveDeadline < today) {
       setError(t.errPastDeadline);
       return;
     }
     setError(null);
-    const text = direction.trim();
-    setSearch({ deadline, category: liveCategory, text });
+    const text = (overrides?.direction ?? direction).trim();
+    setSearch({
+      deadline: effectiveDeadline,
+      category: overrides ? overrides.category : liveCategory,
+      text,
+    });
     setSearchCount((count) => count + 1);
     logEvent("search");
     if (text && today) {
@@ -338,7 +381,7 @@ export default function TrialFinder() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text,
-            neededDays: Math.max(0, daysBetween(today, deadline)),
+            neededDays: Math.max(0, daysBetween(today, effectiveDeadline)),
             noCardOnly,
           }),
         }).then((res) => res.json()),
@@ -358,9 +401,60 @@ export default function TrialFinder() {
     }
   }
 
+  // Study preset: one tap fills deadline + direction + category,
+  // switches to student-plan-first ranking, and searches at once.
+  function applyPreset(preset: StudyPreset) {
+    if (!today) return;
+    const presetDeadline = addDays(today, preset.daysFromToday);
+    const presetDirection =
+      lang === "zh" ? preset.directionZh : preset.directionEn;
+    setDeadlineInput(presetDeadline);
+    setDirection(presetDirection);
+    setChip(preset.category);
+    setStudentMode("first");
+    setActivePreset(preset.id);
+    runSearch({
+      deadline: presetDeadline,
+      direction: presetDirection,
+      category: preset.category,
+    });
+  }
+
   return (
     <div>
       <div className="finder-panel rounded-2xl border border-line bg-surface p-4 sm:p-6">
+        <div className="mb-4">
+          <p className="body-5 text-white">{t.presetsLabel}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {STUDY_PRESETS.map((preset) => {
+              const active = activePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyPreset(preset)}
+                  className={`rounded-xl border px-3 py-2 text-left transition-all duration-300 hover:-translate-y-px active:scale-95 ${
+                    active
+                      ? "border-accent bg-accent/15 shadow-[0_0_16px_rgba(125,211,252,0.35)]"
+                      : "border-line hover:border-accent"
+                  }`}
+                >
+                  <span
+                    className={`body-5 block font-semibold ${
+                      active ? "text-accent" : "text-white"
+                    }`}
+                  >
+                    {t.presetNames[preset.id]}
+                  </span>
+                  <span className="caption-2 block text-muted">
+                    {t.presetHint(preset.daysFromToday)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="body-5 text-white">{t.deadlineLabel}</span>
@@ -368,7 +462,10 @@ export default function TrialFinder() {
               type="date"
               value={deadline}
               min={today ?? undefined}
-              onChange={(e) => setDeadlineInput(e.target.value)}
+              onChange={(e) => {
+                setDeadlineInput(e.target.value);
+                setActivePreset(null);
+              }}
               className="body-3 mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-white transition-colors duration-300 [color-scheme:dark] hover:border-accent/40 focus:border-accent/60 focus-visible:outline-2 focus-visible:outline-accent"
             />
           </label>
@@ -377,7 +474,10 @@ export default function TrialFinder() {
             <input
               type="text"
               value={direction}
-              onChange={(e) => setDirection(e.target.value)}
+              onChange={(e) => {
+                setDirection(e.target.value);
+                setActivePreset(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") runSearch();
               }}
@@ -395,7 +495,10 @@ export default function TrialFinder() {
                 key={id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setChip(active ? null : id)}
+                onClick={() => {
+                  setChip(active ? null : id);
+                  setActivePreset(null);
+                }}
                 className={`body-5 rounded-full border px-3 py-1.5 transition-all duration-300 hover:-translate-y-px active:scale-95 ${
                   active
                     ? "scale-[1.04] border-accent bg-accent text-ink shadow-[0_0_16px_rgba(125,211,252,0.4)]"
@@ -423,6 +526,32 @@ export default function TrialFinder() {
           {noCardOnly && (
             <span className="caption-2 ml-3 text-muted">{t.noCardHint}</span>
           )}
+          <button
+            type="button"
+            aria-pressed={studentMode === "only"}
+            onClick={() =>
+              setStudentMode((mode) => (mode === "only" ? "off" : "only"))
+            }
+            className={`body-5 ml-2 rounded-full border px-3 py-1.5 transition-all duration-300 hover:-translate-y-px active:scale-95 ${
+              studentMode === "only"
+                ? "scale-[1.04] border-accent bg-accent text-ink shadow-[0_0_16px_rgba(125,211,252,0.4)]"
+                : studentMode === "first"
+                  ? "border-accent/70 text-accent hover:border-accent hover:text-white"
+                  : "border-line text-muted hover:border-accent hover:text-white"
+            }`}
+          >
+            {t.studentOnlyFilter}
+          </button>
+          {studentMode === "only" && (
+            <span className="caption-2 ml-3 text-muted">
+              {t.studentOnlyHint}
+            </span>
+          )}
+          {studentMode === "first" && (
+            <span className="caption-2 ml-3 text-muted">
+              {t.studentFirstHint}
+            </span>
+          )}
           <label className="body-5 ml-3 inline-flex items-center gap-2 text-muted">
             {t.pricesIn}
             <select
@@ -446,7 +575,7 @@ export default function TrialFinder() {
 
         <button
           type="button"
-          onClick={runSearch}
+          onClick={() => runSearch()}
           className="button-md btn-shine mt-5 min-h-12 w-full rounded-lg bg-accent px-8 py-3 font-semibold text-ink shadow-[0_0_28px_rgba(125,211,252,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_0_40px_rgba(125,211,252,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.99] sm:w-auto"
         >
           {t.findButton}
@@ -514,7 +643,9 @@ export default function TrialFinder() {
           )}
           <p className="caption-2 mt-1 text-muted">
             {t.neededDays(results.neededDays)}{" "}
-            {noCardOnly ? t.rankingNoCard : t.rankingDefault} {t.termsVerified}
+            {noCardOnly ? t.rankingNoCard : t.rankingDefault}{" "}
+            {studentMode !== "off" && `${t.rankingStudentFirst} `}
+            {t.termsVerified}
           </p>
           {currency.code !== "USD" && (
             <p className="caption-2 mt-1 text-muted">
@@ -532,6 +663,9 @@ export default function TrialFinder() {
           )}
           {noCardOnly && coveringItems.length === 0 && (
             <p className="body-5 mt-4 text-muted">{t.noNoCardEmpty}</p>
+          )}
+          {studentMode === "only" && coveringItems.length === 0 && (
+            <p className="body-5 mt-4 text-muted">{t.noStudentEmpty}</p>
           )}
 
           {topItem && (
@@ -722,12 +856,15 @@ function WebPickCard({
         {pick.cardRequired === "unknown" && (
           <Badge tone="unknown">{t.cardUnknown}</Badge>
         )}
-        {pick.autoRenew === "yes" && pick.trialDays !== null && (
+        {pick.autoRenew === "yes" && !pick.freeTier && pick.trialDays !== null && (
           <Badge tone="bad">
             {t.autoRenewTrial(formatDate(addDays(today, pick.trialDays), lang))}
           </Badge>
         )}
-        {pick.autoRenew === "unknown" && pick.trialDays !== null && (
+        {pick.autoRenew === "yes" && (pick.freeTier || pick.trialDays === null) && (
+          <Badge tone="warn">{t.autoRenewPaid}</Badge>
+        )}
+        {pick.autoRenew === "unknown" && (
           <Badge tone="warn">{t.autoRenewUnknown}</Badge>
         )}
         {pick.autoRenew === "no" && <Badge tone="good">{t.noAutoRenewal}</Badge>}
@@ -1011,6 +1148,9 @@ function ToolCard({
         {(tool.autoRenew === "no" || tool.autoRenew === "n/a") && (
           <Badge tone="good">{t.noAutoRenewal}</Badge>
         )}
+        {/unverified|verify live|unstable|不稳定|实时核实/i.test(
+          `${tool.notesEn} ${tool.notes} ${tool.trialIncludesEn}`
+        ) && <Badge tone="unknown">{t.trialUnverified}</Badge>}
       </div>
 
       {noCardOnly && tool.cardRequired === "unknown" && (
@@ -1109,6 +1249,44 @@ function saveReminderOnDevice(reminder: {
   }
 }
 
+// Cancel-by calendar export: .ics download + Google Calendar link,
+// for students who would rather trust their calendar than email.
+function CalendarExport({
+  tool,
+  renewalDate,
+}: {
+  tool: Tool;
+  renewalDate: string;
+}) {
+  const { lang, t } = useLanguage();
+  if (!renewalDate) return null;
+  const event = cancelEventFor(tool.name, renewalDate, tool.signupUrl);
+  return (
+    <div className="mt-3">
+      <p className="caption-2 text-muted">
+        {t.calendarExportLabel(formatDate(event.cancelBy, lang))}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => downloadCancelIcs(event, lang)}
+          className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-4 py-2 text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-accent active:scale-[0.99]"
+        >
+          {t.calendarDownloadIcs}
+        </button>
+        <a
+          href={googleCalendarCancelUrl(event, lang)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-4 py-2 text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-accent active:scale-[0.99]"
+        >
+          {t.calendarGoogle}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   const { lang, t } = useLanguage();
   const createReminder = useMutation(api.reminders.createReminder);
@@ -1154,11 +1332,14 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
 
   if (state.kind === "saved") {
     return (
-      <p className="body-5 rise-in mt-4 rounded-lg border border-emerald-400/40 p-3 text-emerald-300" role="status">
-        {state.where === "convex"
-          ? t.savedConvex(tool.name, formatDate(state.renewalDate, lang))
-          : t.savedDevice(tool.name, formatDate(state.renewalDate, lang))}
-      </p>
+      <div className="rise-in mt-4 rounded-lg border border-emerald-400/40 p-3">
+        <p className="body-5 text-emerald-300" role="status">
+          {state.where === "convex"
+            ? t.savedConvex(tool.name, formatDate(state.renewalDate, lang))
+            : t.savedDevice(tool.name, formatDate(state.renewalDate, lang))}
+        </p>
+        <CalendarExport tool={tool} renewalDate={state.renewalDate} />
+      </div>
     );
   }
 
@@ -1204,6 +1385,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
       >
         {state.kind === "saving" ? t.saving : t.saveReminder}
       </button>
+      <CalendarExport tool={tool} renewalDate={renewalDate} />
     </div>
   );
 }

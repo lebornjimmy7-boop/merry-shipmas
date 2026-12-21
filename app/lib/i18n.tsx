@@ -125,6 +125,22 @@ const en = {
   noCardHint:
     "Hiding trials that need a card; free tiers first. Tools with an unknown card requirement stay visible, labelled unknown.",
   pricesIn: "Prices in",
+  // Study presets + student-plan toggle (ForgeHacks increment)
+  presetsLabel: "Student deadline? One tap:",
+  presetNames: {
+    "exam-week": "Exam week",
+    coursework: "Coursework due",
+    "video-assignment": "Video assignment",
+  } as Record<string, string>,
+  presetHint: (days: number) =>
+    `Due in ${days} days · student plans ranked first`,
+  studentOnlyFilter: "Student plans only",
+  studentOnlyHint:
+    "Showing only tools with a student price or free student plan. Live web results are hidden here — their student plans are unverified.",
+  studentFirstHint: "Student plans are ranked first.",
+  rankingStudentFirst: "Student-plan tools that cover you are ranked first.",
+  noStudentEmpty:
+    "No student-plan option covers this deadline. Turn the filter off to see every trial.",
   detectedCategory: (label: string) =>
     `Detected category: ${label} — pick a chip above to override.`,
   findButton: "Find trials that cover my deadline",
@@ -189,6 +205,7 @@ const en = {
     `Auto-renews after the trial — cancel before ${date} if you start today`,
   autoRenewPaid: "Paid plan auto-renews if you upgrade",
   autoRenewUnknown: "Auto-renewal unknown — check before signing up",
+  trialUnverified: "⚠ Trial UNVERIFIED — confirm on the official page before signing up",
   noAutoRenewal: "No auto-renewal",
   priceUnknown: "Price after trial unknown — check the pricing page.",
   priceLine: (parts: string) =>
@@ -220,6 +237,11 @@ const en = {
     `Saved. Your ${name} trial renews on ${date} — we'll email you the day before so you can cancel in time.`,
   savedDevice: (name: string, date: string) =>
     `Saved on this device (server unreachable, so no email this time). Your ${name} trial renews on ${date} — set your own calendar alert for the day before.`,
+  // Cancel-by calendar export (ForgeHacks increment)
+  calendarExportLabel: (cancelBy: string) =>
+    `Or put the cancel-by date (${cancelBy}) in your calendar — no email needed:`,
+  calendarDownloadIcs: "Download .ics",
+  calendarGoogle: "Add to Google Calendar",
 
   // AI thinking + live web search
   aiSearching: "AI is thinking and searching the live web for trials that fit\u2026",
@@ -345,6 +367,20 @@ const zh: Strings = {
   noCardHint:
     "正在隐藏需要绑卡的试用，免费版排在前面。绑卡要求未知的工具仍会显示，并标为未知。",
   pricesIn: "价格货币",
+  presetsLabel: "学生死线？一键开始：",
+  presetNames: {
+    "exam-week": "考试周",
+    coursework: "课程作业",
+    "video-assignment": "视频作业",
+  } as Record<string, string>,
+  presetHint: (days: number) => `${days} 天后到期 · 学生计划优先排序`,
+  studentOnlyFilter: "只看学生计划",
+  studentOnlyHint:
+    "只显示有学生价或学生免费计划的工具。联网结果在这里隐藏——它们的学生计划未核实。",
+  studentFirstHint: "学生计划已优先排序。",
+  rankingStudentFirst: "能覆盖且有学生计划的工具排在前面。",
+  noStudentEmpty:
+    "没有学生计划选项能覆盖这个截止日期。关掉筛选可以看到全部试用。",
   detectedCategory: (label: string) =>
     `已识别分类：${label}——点上方标签可以改。`,
   findButton: "找能覆盖我截止日期的试用",
@@ -403,6 +439,7 @@ const zh: Strings = {
     `试用后自动续费——今天开始的话，请在 ${date} 之前取消`,
   autoRenewPaid: "升级付费版后会自动续费",
   autoRenewUnknown: "自动续费未知——注册前请先检查",
+  trialUnverified: "⚠ 试用未核实——注册前请在官网页确认",
   noAutoRenewal: "不会自动续费",
   priceUnknown: "试用后价格未知——请查看定价页。",
   priceLine: (parts: string) => `试用之后：${parts}——完整定价见注册页。`,
@@ -431,6 +468,10 @@ const zh: Strings = {
     `已保存。你的 ${name} 试用将于 ${date} 续费——我们会在前一天发邮件提醒你及时取消。`,
   savedDevice: (name: string, date: string) =>
     `已保存在这台设备上（服务器连不上，这次没有邮件）。你的 ${name} 试用将于 ${date} 续费——请自己在前一天设一个日历提醒。`,
+  calendarExportLabel: (cancelBy: string) =>
+    `或者把最晚取消日期（${cancelBy}）放进你的日历——不用邮箱：`,
+  calendarDownloadIcs: "下载 .ics",
+  calendarGoogle: "加到 Google 日历",
 
   aiSearching: "AI 正在思考并联网搜索对口的免费试用\u2026",
   aiStepKeywords: "提炼你的确切关键词",

@@ -114,6 +114,18 @@ export interface RankedTool {
   coverage: Coverage;
 }
 
+// The seed library records student plans as free text starting with
+// "yes —" or "partial —" (anything else, e.g. "no", means none).
+// Check both language fields so detection never depends on UI lang.
+export function hasStudentPlan(
+  tool: Pick<Tool, "studentPlan" | "studentPlanEn">
+): boolean {
+  return (
+    /^(yes|partial)/i.test(tool.studentPlanEn) ||
+    /^(yes|partial)/i.test(tool.studentPlan)
+  );
+}
+
 function flagScore(flag: Tool["cardRequired"]): number {
   // Lower is safer. Unknown sits between no and yes: it is shown to the
   // user as unverified, never hidden.
@@ -131,7 +143,8 @@ function flagScore(flag: Tool["cardRequired"]): number {
 function compareRanked(
   a: RankedTool,
   b: RankedTool,
-  freeTierFirst: boolean
+  freeTierFirst: boolean,
+  studentPlanFirst: boolean
 ): number {
   const group = (r: RankedTool) =>
     r.coverage.kind === "too-short"
@@ -143,6 +156,22 @@ function compareRanked(
         : r.coverage.kind === "trial-covers"
           ? 0
           : 1;
+  // Student-plan-first (study presets / student toggle): among
+  // tools that cover the deadline, student price / free student
+  // plan ranks ahead of trial-vs-free-tier subgrouping — a student
+  // who can keep the tool cheap or free after the deadline should
+  // see those first. A too-short trial still ranks last even with
+  // a student plan: covering the deadline is the core promise.
+  if (
+    studentPlanFirst &&
+    a.coverage.kind !== "too-short" &&
+    b.coverage.kind !== "too-short"
+  ) {
+    const byStudent =
+      Number(hasStudentPlan(b.tool)) - Number(hasStudentPlan(a.tool));
+    if (byStudent !== 0) return byStudent;
+  }
+
   const byGroup = group(a) - group(b);
   if (byGroup !== 0) return byGroup;
 
@@ -179,6 +208,14 @@ export interface RecommendOptions {
   // unknown stay visible (still labelled unknown) rather than being
   // hidden: dropping honest-unknown options would lose real choices.
   noCardOnly?: boolean;
+  // Only tools with a student price / free student plan. Unlike the
+  // card flag there is no "unknown" student state in the library —
+  // every tool's student plan was verified either way — so this is
+  // a clean filter.
+  studentOnly?: boolean;
+  // Rank student-plan tools ahead within each coverage group
+  // (study presets turn this on without hiding anything).
+  studentPlanFirst?: boolean;
 }
 
 export function recommend(
@@ -188,9 +225,13 @@ export function recommend(
   options: RecommendOptions = {}
 ): Recommendations {
   const noCardOnly = options.noCardOnly ?? false;
-  const visible = noCardOnly
-    ? tools.filter((tool) => tool.cardRequired !== "yes")
-    : tools;
+  const studentOnly = options.studentOnly ?? false;
+  const studentPlanFirst = options.studentPlanFirst ?? false;
+  const visible = tools.filter(
+    (tool) =>
+      (!noCardOnly || tool.cardRequired !== "yes") &&
+      (!studentOnly || hasStudentPlan(tool))
+  );
   const neededDays = Math.max(0, daysBetween(today, deadline));
   const ranked: RankedTool[] = visible.map((tool) => {
     if (tool.trialDays === 0) {
@@ -210,7 +251,7 @@ export function recommend(
       },
     };
   });
-  ranked.sort((a, b) => compareRanked(a, b, noCardOnly));
+  ranked.sort((a, b) => compareRanked(a, b, noCardOnly, studentPlanFirst));
   return {
     neededDays,
     covering: ranked.filter((r) => r.coverage.kind !== "too-short"),

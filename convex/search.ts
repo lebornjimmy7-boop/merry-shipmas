@@ -288,7 +288,7 @@ async function checkTermsPage(pick: SearchResult["webPicks"][number]) {
     if (!res.ok) return;
     const html = (await res.text()).slice(0, 400_000).toLowerCase();
     const text = html.replace(/<[^>]+>/g, " ");
-    let confirmed = false;
+    const checks: boolean[] = [];
     if (pick.trialDays !== null) {
       const patterns = [
         `${pick.trialDays}-day`,
@@ -296,17 +296,38 @@ async function checkTermsPage(pick: SearchResult["webPicks"][number]) {
         `${pick.trialDays}-days`,
         `${pick.trialDays} days`,
       ];
-      confirmed = patterns.some((p) => text.includes(p));
-    }
-    if (pick.cardRequired === "no") {
-      confirmed =
-        confirmed ||
-        text.includes("no credit card") ||
-        text.includes("no card required");
+      checks.push(patterns.some((p) => text.includes(p)) && text.includes("trial"));
     }
     if (pick.freeTier) {
-      confirmed = confirmed || text.includes("free plan") || text.includes("free tier") || text.includes("free forever");
+      checks.push(
+        text.includes("free plan") ||
+          text.includes("free tier") ||
+          text.includes("free forever")
+      );
     }
+    if (pick.cardRequired === "no") {
+      checks.push(
+        text.includes("no credit card") || text.includes("no card required")
+      );
+    } else if (pick.cardRequired === "yes") {
+      checks.push(
+        text.includes("credit card required") || text.includes("card required")
+      );
+    }
+    if (pick.autoRenew === "yes") {
+      checks.push(
+        text.includes("auto-renew") ||
+          text.includes("automatically renew") ||
+          text.includes("renews automatically")
+      );
+    } else if (pick.autoRenew === "no") {
+      checks.push(
+        text.includes("no auto-renew") ||
+          text.includes("does not auto-renew") ||
+          text.includes("will not auto-renew")
+      );
+    }
+    const confirmed = checks.length > 0 && checks.every(Boolean);
     if (confirmed) pick.termsStatus = "page-checked";
   } catch {
     // Page unreachable / JS-only: stays search-only, shown as such.
@@ -425,7 +446,7 @@ export const searchTrials = internalAction({
     const text = args.text.trim().slice(0, 500);
     if (!text) return EMPTY;
     const neededDays = Math.max(0, Math.min(365, Math.round(args.neededDays)));
-      const cacheKey = `v5|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
+    const cacheKey = `v6|${text.toLowerCase()}|${neededDays}|${args.noCardOnly ? 1 : 0}`;
 
     // One-key kill switch: SEARCH_AI_ENABLED=false in Convex env
     // stops all paid API calls; search falls back to static library.
@@ -515,7 +536,8 @@ export const searchTrials = internalAction({
           "(b) Never invent trial length, card requirement, auto-renewal or price: if the search " +
           "results do not state it, use null / \"unknown\". " +
           "(c) url and sourceUrl must be official product/pricing pages from search results. " +
-          "(d) Exclude these already-listed library tools: " + libraryNames + ". " +
+          "(d) Exclude these already-listed library tools and name variants of them: " + libraryNames + ". " +
+          "(e) Do not mix a permanent free tier with a timed trial: if freeTier is true, set trialDays null unless a separate timed premium trial is explicitly stated; never derive a cancel-by date from a free tier. " +
           "Reply with ONLY a JSON object: " +
           '{"picks":[{"name":"Product","whyEn":"why it fits this specific need, 1 sentence",' +
           '"whyZh":"为什么对口，一句话","trialDays":14,"freeTier":false,' +
@@ -535,29 +557,65 @@ export const searchTrials = internalAction({
     );
     const webParsed = webReply ? parseJsonLoose(webReply.content) : null;
     const rawPicks =
-     webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
- const libraryKeys = TOOL_SEED.map((t) => normalizedName(t.name));
-// Word tokens of library names (e.g. "filmora" from "Wondershare
-// Filmora") so a web pick named just "Filmora" still dedupes.
-const libraryTokens = new Set(
-  TOOL_SEED.flatMap((t) =>
-    t.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 5)
-  )
-);
-const libraryHosts = new Set(TOOL_SEED.flatMap((t) => [hostOf(t.signupUrl), hostOf(t.source)]).filter(Boolean));
- const seen = new Set<string>();
-const webPicks: SearchResult["webPicks"] = [];
+      webParsed && Array.isArray(webParsed.picks) ? webParsed.picks : [];
+    // Normalize so "Veed.io" dedupes against library "VEED": strip a trailing
+    // domain suffix and all non-alphanumerics before comparing.
+    const normName = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/\.(io|com|ai|co|app|dev|net|org|so|me)\b/g, "")
+        .replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
+    const hostRoot = (u: string) => {
+      try {
+        const parts = new URL(u).hostname.replace(/^www\./, "").split(".");
+        return parts.length > 1 ? parts[parts.length - 2] : parts[0];
+      } catch {
+        return "";
+      }
+    };
+    const libraryNormNames = TOOL_SEED.map((t) => normName(t.name)).filter(Boolean);
+    const genericNameTokens = new Set([
+      "adobe", "pro", "write", "learning", "academy", "express", "new",
+    ]);
+    const libraryTokens = new Set(
+      TOOL_SEED.flatMap((t) =>
+        t.name
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length >= 5 && !genericNameTokens.has(w))
+      )
+    );
+    const libraryHosts = new Set(
+      TOOL_SEED.map((t) => hostRoot(t.signupUrl)).filter(Boolean)
+    );
+    const seen = new Set<string>();
+    const webPicks: SearchResult["webPicks"] = [];
     for (const raw of rawPicks as Record<string, unknown>[]) {
       const name = typeof raw.name === "string" ? raw.name.trim().slice(0, 80) : "";
       const url = httpUrl(raw.url);
-   const sourceUrl = httpUrl(raw.sourceUrl) ?? url ?? "";
-   const nameKey = normalizedName(name);
-const host = hostOf(url);
-const hostLabel = host.split(".")[0].replace(/[^a-z0-9]/g, "");
-const key = nameKey + "|" + host;
-if (!name || !url || seen.has(key) || seen.has(nameKey) || libraryTokens.has(nameKey) || (libraryHosts.has(host) && (libraryKeys.includes(hostLabel) || libraryTokens.has(hostLabel))) || libraryKeys.some((lib) => nameKey === lib || (lib.length >= 3 && nameKey.startsWith(lib)) || (nameKey.length >= 5 && lib.endsWith(nameKey)))) continue;
-seen.add(key); seen.add(nameKey);
-const trialDays =
+      const sourceUrl = httpUrl(raw.sourceUrl) ?? url;
+      if (!name || !url || !sourceUrl) continue;
+      const norm = normName(name);
+      const webTokens = name
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 5 && !genericNameTokens.has(w));
+      if (
+        !norm ||
+        seen.has(norm) ||
+        libraryHosts.has(hostRoot(url)) ||
+        libraryTokens.has(norm) ||
+        webTokens.some((token) => libraryTokens.has(token)) ||
+        libraryNormNames.some(
+          (lib) =>
+            norm === lib ||
+            norm.startsWith(lib) ||
+            (norm.length >= 5 && lib.endsWith(norm))
+        )
+      )
+        continue;
+      seen.add(norm);
+      const trialDays =
         typeof raw.trialDays === "number" &&
         raw.trialDays > 0 &&
         raw.trialDays <= 365
