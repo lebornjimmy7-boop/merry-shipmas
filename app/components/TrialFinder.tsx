@@ -343,9 +343,25 @@ export default function TrialFinder() {
           .sort((a, b) => libScoreOf(b.tool.name) - libScoreOf(a.tool.name))
           .slice(0, 5)
       : coveringLib;
+  // Never let the topic threshold drop the most relevant library
+  // tools themselves (e.g. Brilliant on Exam week: no university
+  // student plan after the honesty fix, but clearly on-topic).
+  // The top-3 by relevance always stay in the merged results.
+  if (aiData) {
+    const topRelevant = [...(results?.covering ?? [])]
+      .filter((r) => libScoreOf(r.tool.name) > 0)
+      .sort((a, b) => libScoreOf(b.tool.name) - libScoreOf(a.tool.name))
+      .slice(0, 3);
+    for (const r of topRelevant) {
+      if (!coveringLibFinal.some((x) => x.tool.name === r.tool.name)) {
+        coveringLibFinal = [...coveringLibFinal, r];
+      }
+    }
+  }
   // Student mode must never lose every student plan to the topic
-  // filter (Exam week: Quizlet/Khan score highest but have no
-  // student plan). Keep the best-scoring student-plan tool.
+  // filter. Keep the best-scoring student-plan tool in the list —
+  // but keeping it visible is not the same as crowning it Top
+  // pick: the tier below demotes weak-relevance student plans.
   if (
     studentMode !== "off" &&
     !coveringLibFinal.some((r) => hasStudentPlan(r.tool))
@@ -356,20 +372,26 @@ export default function TrialFinder() {
     if (bestStudent) coveringLibFinal = [...coveringLibFinal, bestStudent];
   }
   const tooShortLib = (results?.tooShort ?? []).filter(onTopicLib);
-  // Student presets / student-first mode: a verified student-plan
-  // library tool that is on-topic is a hard tier ahead of every
-  // non-student item (web picks carry no verified student data, so
-  // a high-relevance web pick like Notion must not take Top pick
-  // from a student plan). Within a tier, relevance decides.
-  const hasScoredStudent = coveringLibFinal.some(
-    (r) => hasStudentPlan(r.tool) && libScoreOf(r.tool.name) > 0
+  // Student presets / student-first mode, relevance-gated tiers:
+  // tier 0 = verified student plan AND strongly on-topic (at
+  // least half the best library relevance) — only these get the
+  // hard tier ahead of high-relevance non-student items, so a
+  // web pick like Notion cannot take Top pick from a genuinely
+  // fitting student plan (Filmora on Video assignment).
+  // tier 1 = everything else on-topic, incl. relevant tools with
+  // no university student plan (Brilliant/Quizlet on Exam week).
+  // tier 2 = student plan but weak relevance (Duolingo's language
+  // lessons on a generic Exam week): still shown, never Top pick
+  // over a tool that actually fits the task.
+  const strongStudentThreshold = Math.max(
+    10,
+    Math.ceil(maxLibScore * 0.5)
   );
-  const studentTier = (ranked: RankedTool) =>
-    studentMode !== "off" &&
-    hasStudentPlan(ranked.tool) &&
-    (!aiData || libScoreOf(ranked.tool.name) > 0 || !hasScoredStudent)
-      ? 0
-      : 1;
+  const studentTier = (ranked: RankedTool) => {
+    if (studentMode === "off" || !hasStudentPlan(ranked.tool)) return 1;
+    if (!aiData) return 0;
+    return libScoreOf(ranked.tool.name) >= strongStudentThreshold ? 0 : 2;
+  };
   const coveringItems: CoveringItem[] = [
     ...coveringLibFinal.map((ranked, index) => ({
       kind: "lib" as const,
