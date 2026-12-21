@@ -419,11 +419,16 @@ export default function TrialFinder() {
       setError(t.errPastDeadline);
       return;
     }
-    setError(null);
     const text = (overrides?.direction ?? direction).trim();
+    const effectiveCategory = overrides ? overrides.category : liveCategory;
+    if (!text && !effectiveCategory) {
+      setError(t.errPickDirection);
+      return;
+    }
+    setError(null);
     setSearch({
       deadline: effectiveDeadline,
-      category: overrides ? overrides.category : liveCategory,
+      category: effectiveCategory,
       text,
     });
     setSearchCount((count) => count + 1);
@@ -607,7 +612,11 @@ export default function TrialFinder() {
                   : "border-line text-muted hover:border-accent hover:text-white"
             }`}
           >
-            {t.studentOnlyFilter}
+            {studentMode === "only"
+              ? t.studentOnlyActive
+              : studentMode === "first"
+                ? t.studentFirstFilter
+                : t.studentOnlyFilter}
           </button>
           {studentMode === "only" && (
             <span className="caption-2 ml-3 text-muted">
@@ -669,6 +678,7 @@ export default function TrialFinder() {
               search.category ? CATEGORY_LABELS[search.category][lang] : null
             )}
           </h3>
+          {coveringItems.length > 0 && (
           <div
             className="rise-in mt-4 rounded-xl border border-accent/50 bg-accent/10 p-4 shadow-[0_0_28px_rgba(125,211,252,0.12)]"
             style={{ animationDelay: "90ms" }}
@@ -680,6 +690,7 @@ export default function TrialFinder() {
               {t.nextStepBody}
             </p>
           </div>
+          )}
           {aiSearch && aiSearch.forText === search.text && aiSearch.loading && (
             <AiSearchingBanner t={t} />
           )}
@@ -734,6 +745,12 @@ export default function TrialFinder() {
           {studentMode === "only" && coveringItems.length === 0 && (
             <p className="body-5 mt-4 text-muted">{t.noStudentEmpty}</p>
           )}
+          {coveringItems.length === 0 &&
+            !noCardOnly &&
+            studentMode !== "only" &&
+            !(aiSearch?.loading && aiSearch.forText === search.text) && (
+              <p className="body-5 mt-4 text-muted">{t.emptyCovering}</p>
+            )}
 
           {topItem && (
             <div className="mt-5">
@@ -860,6 +877,7 @@ function WebPickCard({
   index?: number;
 }) {
   const { lang, t } = useLanguage();
+  const [remindOpen, setRemindOpen] = useState(false);
   const why = lang === "zh" ? pick.whyZh || pick.whyEn : pick.whyEn || pick.whyZh;
   const needed = Math.max(0, daysBetween(today, deadline));
   const covers =
@@ -957,7 +975,7 @@ function WebPickCard({
           {t.source}
         </a>
       </p>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <a
           href={pick.url}
           target="_blank"
@@ -968,7 +986,26 @@ function WebPickCard({
         >
           {t.signUpAt(pick.name)}
         </a>
+        {pick.trialDays !== null && pick.trialDays > 0 && (
+          <button
+            type="button"
+            aria-expanded={remindOpen}
+            onClick={() => setRemindOpen((open) => !open)}
+            className="button-md inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-5 py-3 text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_0_18px_rgba(125,211,252,0.16)] active:scale-[0.99]"
+          >
+            {t.remindButton}
+          </button>
+        )}
       </div>
+      {pick.trialDays === null && !pick.freeTier && (
+        <p className="caption-2 mt-3 text-amber-300">{t.webRemindUnknown}</p>
+      )}
+      {remindOpen && pick.trialDays !== null && pick.trialDays > 0 && (
+        <ReminderForm
+          tool={{ name: pick.name, trialDays: pick.trialDays, signupUrl: pick.url }}
+          today={today}
+        />
+      )}
     </article>
   );
 }
@@ -1002,7 +1039,10 @@ function priceLine(
   t: Strings
 ): string {
   const parts = priceParts(tool, currency, ratesState, t);
-  return parts === null ? t.priceUnknown : t.priceLine(parts);
+  if (parts === null) return t.priceUnknown;
+  // Permanent free tier (trialDays 0): there is no "after the
+  // trial" — the paid price is an optional upgrade, say so.
+  return tool.trialDays === 0 ? t.pricePaidLine(parts) : t.priceLine(parts);
 }
 
 // Why the top pick earned its spot: 2-3 short reasons, each derived
@@ -1031,8 +1071,7 @@ function topPickReasons(
   if (tool.autoRenew === "no" || tool.autoRenew === "n/a") {
     reasons.push(t.reasonNoAutoRenew);
   }
-  const studentPlan = lang === "zh" ? tool.studentPlan : tool.studentPlanEn;
-  if (/^(yes|partial)/i.test(studentPlan)) {
+  if (hasStudentPlan(tool)) {
     reasons.push(t.reasonStudentPlan);
   }
   const parts = priceParts(tool, currency, ratesState, t);
@@ -1322,7 +1361,7 @@ function CalendarExport({
   tool,
   renewalDate,
 }: {
-  tool: Tool;
+  tool: { name: string; signupUrl?: string };
   renewalDate: string;
 }) {
   const { lang, t } = useLanguage();
@@ -1354,7 +1393,13 @@ function CalendarExport({
   );
 }
 
-function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
+function ReminderForm({
+  tool,
+  today,
+}: {
+  tool: { name: string; trialDays: number; signupUrl?: string };
+  today: string;
+}) {
   const { lang, t } = useLanguage();
   const createReminder = useMutation(api.reminders.createReminder);
   const logEvent = useLogEvent();
@@ -1377,6 +1422,10 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
     }
     if (!startDate || !renewalDate) {
       setState({ kind: "error", message: t.pickStart });
+      return;
+    }
+    if (startDate < today) {
+      setState({ kind: "error", message: t.errStartPast });
       return;
     }
     setState({ kind: "saving" });
@@ -1413,6 +1462,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
   return (
     <div className="rise-in mt-4 rounded-lg border border-line bg-ink p-3">
       <p className="body-5 mb-3 text-muted">{t.reminderIntro(tool.name)}</p>
+      <p className="caption-2 mb-3 text-muted">{t.reminderPrivacy}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="body-5 text-white">{t.emailLabel}</span>
@@ -1429,6 +1479,7 @@ function ReminderForm({ tool, today }: { tool: Tool; today: string }) {
           <input
             type="date"
             value={startDate}
+            min={today}
             onChange={(e) => setStartDate(e.target.value)}
             className="body-3 mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-white [color-scheme:dark] focus-visible:outline-2 focus-visible:outline-accent"
           />

@@ -121,6 +121,18 @@ export interface RankedTool {
 export function hasStudentPlan(
   tool: Pick<Tool, "studentPlan" | "studentPlanEn">
 ): boolean {
+  // A plan that explicitly excludes university students (e.g.
+  // Brilliant: free Premium for K-12 teachers/eligible students,
+  // "university students generally not covered") must not count
+  // for student-first ranking or the student-only filter — our
+  // users are university students. The card still shows the plan
+  // text so the caveat stays visible.
+  if (
+    /university students generally not covered/i.test(tool.studentPlanEn) ||
+    /大学生一般不在覆盖范围/.test(tool.studentPlan)
+  ) {
+    return false;
+  }
   return (
     /^(yes|partial)/i.test(tool.studentPlanEn) ||
     /^(yes|partial)/i.test(tool.studentPlan)

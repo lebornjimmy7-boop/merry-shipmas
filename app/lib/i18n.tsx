@@ -37,7 +37,7 @@ const en = {
   share: "Share",
   heroTitle: "A free trial that actually covers your deadline.",
   heroBody:
-    "Tell TrialCover when your work is due and what you are making. It finds free trials and free tiers that last through that date, with card and auto-renewal traps flagged before you sign up.",
+    "Tell TrialCover when your work is due and what you are making. It finds free trials and free tiers that last through that date, with card and auto-renewal traps flagged before you sign up. Students: one-tap deadline presets rank student plans first, and every trial gets a cancel-by calendar export.",
   heroCta: "Find trials that cover my deadline",
   heroCaption: "AI searches the live web for your specific need · 37-tool verified library as backup",
   findHeading: "When is it due?",
@@ -135,6 +135,8 @@ const en = {
   presetHint: (days: number) =>
     `Due in ${days} days · student plans ranked first`,
   studentOnlyFilter: "Student plans only",
+  studentFirstFilter: "Student plans first",
+  studentOnlyActive: "Student plans only \u2713",
   studentOnlyHint:
     "Showing only tools with a student price or free student plan. Live web results are hidden here — their student plans are unverified.",
   studentFirstHint: "Student plans are ranked first.",
@@ -146,6 +148,10 @@ const en = {
   findButton: "Find trials that cover my deadline",
   errPickDeadline: "Pick your deadline first.",
   errPastDeadline: "That deadline is in the past. Pick a future date.",
+  errPickDirection:
+    "Tell us what you are working on, or pick a category above \u2014 otherwise we cannot rank anything for you.",
+  emptyCovering:
+    "Nothing covers this deadline yet. Try a nearer deadline, a different category, or describe the work in more detail.",
   bundledNote: (date: string) =>
     `Showing the built-in tool library, verified ${date} against official pricing pages.`,
 
@@ -210,6 +216,8 @@ const en = {
   priceUnknown: "Price after trial unknown — check the pricing page.",
   priceLine: (parts: string) =>
     `After the trial: ${parts} — full pricing on the signup page.`,
+  pricePaidLine: (parts: string) =>
+    `Paid plan from ${parts} — the free tier above costs nothing; full pricing on the signup page.`,
   priceFrom: (usd: string) => `from $${usd}`,
   priceApprox: (converted: string) => `approx ${converted}`,
   studentPlan: "Student plan:",
@@ -220,7 +228,7 @@ const en = {
     `Verified ${date} against the official pricing page.`,
   source: "Source",
   signUpAt: (name: string) => `Sign up at ${name}`,
-  remindButton: "Remind me before renewal",
+  remindButton: "Remind me / calendar",
 
   // Reminder form
   reminderIntro: (name: string) =>
@@ -231,6 +239,11 @@ const en = {
     `${days}-day trial renews on ${date}. We'll email you the day before.`,
   pickStart: "Pick the day you start the trial.",
   errEmail: "Please enter a valid email address.",
+  errStartPast: "Trial start date cannot be before today.",
+  reminderPrivacy:
+    "Privacy: your email is used only for this one reminder \u2014 no account, no marketing, never sold.",
+  webRemindUnknown:
+    "Trial length is unverified, so we cannot set a cancel-by reminder yet \u2014 confirm the trial days on the official page first.",
   saveReminder: "Save renewal reminder",
   saving: "Saving…",
   savedConvex: (name: string, date: string) =>
@@ -282,7 +295,7 @@ const zh: Strings = {
   share: "分享",
   heroTitle: "一个真正能覆盖你截止日期的免费试用。",
   heroBody:
-    "告诉 TrialCover 你的工作哪天到期、你在做什么。它会找出能撑到那天的免费试用和免费版，并在你注册之前标清绑卡和自动续费的坑。",
+    "告诉 TrialCover 你的工作哪天到期、你在做什么。它会找出能撑到那天的免费试用和免费版，并在你注册之前标清绑卡和自动续费的坑。学生还有一键死线预设、学生计划优先排序，每个试用都能导出最晚取消日期到日历。",
   heroCta: "找能覆盖我截止日期的试用",
   heroCaption: "AI 按你的具体需求联网搜索 · 37 个已核实工具库兜底",
   findHeading: "什么时候到期？",
@@ -375,6 +388,8 @@ const zh: Strings = {
   } as Record<string, string>,
   presetHint: (days: number) => `${days} 天后到期 · 学生计划优先排序`,
   studentOnlyFilter: "只看学生计划",
+  studentFirstFilter: "学生计划优先",
+  studentOnlyActive: "只看学生计划 \u2713",
   studentOnlyHint:
     "只显示有学生价或学生免费计划的工具。联网结果在这里隐藏——它们的学生计划未核实。",
   studentFirstHint: "学生计划已优先排序。",
@@ -386,6 +401,9 @@ const zh: Strings = {
   findButton: "找能覆盖我截止日期的试用",
   errPickDeadline: "先选你的截止日期。",
   errPastDeadline: "这个截止日期已经过去了，请选一个未来的日期。",
+  errPickDirection: "先说清你在做什么，或点选上方一个分类——不然没法为你排名。",
+  emptyCovering:
+    "暂时没有能覆盖这个截止日期的选项。试试更近的截止日期、换个分类，或把工作描述得更具体。",
   bundledNote: (date: string) =>
     `正在显示内置工具库，已于 ${date} 对照官网定价页核实。`,
 
@@ -443,6 +461,8 @@ const zh: Strings = {
   noAutoRenewal: "不会自动续费",
   priceUnknown: "试用后价格未知——请查看定价页。",
   priceLine: (parts: string) => `试用之后：${parts}——完整定价见注册页。`,
+  pricePaidLine: (parts: string) =>
+    `付费版 ${parts} 起——上面的免费版不花钱；完整定价见注册页。`,
   priceFrom: (usd: string) => `$${usd} 起`,
   priceApprox: (converted: string) => `约 ${converted}`,
   studentPlan: "学生计划：",
@@ -452,7 +472,7 @@ const zh: Strings = {
   verifiedSource: (date: string) => `已于 ${date} 对照官网定价页核实。`,
   source: "来源",
   signUpAt: (name: string) => `去 ${name} 注册`,
-  remindButton: "续费前提醒我",
+  remindButton: "提醒我 / 日历",
 
   reminderIntro: (name: string) =>
     `我们会在你的 ${name} 试用续费前一天发邮件提醒你——赶得及在下面的续费日期之前取消，一分钱不用付。`,
@@ -462,6 +482,10 @@ const zh: Strings = {
     `${days} 天试用将于 ${date} 续费。我们会在前一天发邮件提醒你。`,
   pickStart: "选你开始试用的那天。",
   errEmail: "请输入有效的邮箱地址。",
+  errStartPast: "试用开始日期不能早于今天。",
+  reminderPrivacy: "隐私：你的邮箱只用于这一次提醒——不建账号、不发营销、绝不出售。",
+  webRemindUnknown:
+    "试用天数未核实，暂时没法设最晚取消提醒——请先在官网页确认试用天数。",
   saveReminder: "保存续费提醒",
   saving: "保存中…",
   savedConvex: (name: string, date: string) =>
