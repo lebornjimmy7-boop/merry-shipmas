@@ -218,12 +218,18 @@ export default function TrialFinder() {
   } | null>(null);
   useEffect(() => {
     const text = direction.trim();
-    if (!text || chip) return;
+    // Keyword detection already switched the chip instantly; the AI
+    // pass only refines text keywords cannot classify. A stale chip
+    // (e.g. Learning left over from a preset) must not block it:
+    // free text like "video editor" has to move the category.
+    if (!text || detected) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       classifyAi({ text })
         .then((category) => {
-          if (!cancelled) setAiResult({ text, category });
+          if (cancelled) return;
+          setAiResult({ text, category });
+          if (category) setChip(category);
         })
         .catch(() => {
           if (!cancelled) setAiResult({ text, category: null });
@@ -233,10 +239,10 @@ export default function TrialFinder() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [direction, chip, classifyAi]);
+  }, [direction, detected, classifyAi]);
   const aiCategory =
     aiResult && aiResult.text === direction.trim() ? aiResult.category : null;
-  const liveCategory = chip ?? aiCategory ?? detected;
+  const liveCategory = detected ?? aiCategory ?? chip;
   const queryCategory = search ? search.category : liveCategory;
 
   // Tools come from Convex when the deployment serves them; until then
@@ -314,35 +320,88 @@ export default function TrialFinder() {
       studentMode !== "only"
   );
   type CoveringItem =
-    | { kind: "lib"; ranked: RankedTool; score: number }
-    | { kind: "web"; pick: WebPick; score: number };
+    | { kind: "lib"; ranked: RankedTool; score: number; tier: number }
+    | { kind: "web"; pick: WebPick; score: number; tier: number };
+  // When AI search ran, the merged list must stay on-topic: library
+  // tools with no/weak keyword-tag match (e.g. Duolingo/Grammarly on
+  // a calculus search) and low-relevance web picks are dropped
+  // instead of padding a long unrelated tail. If filtering would
+  // empty the library side, keep the best-scoring few as fallback.
+  const libScoreOf = (name: string) =>
+    libraryScoreMap.get(name)?.score ?? 0;
+  const maxLibScore = Math.max(
+    0,
+    ...(results?.covering ?? []).map((r) => libScoreOf(r.tool.name))
+  );
+  const libThreshold = Math.max(6, Math.ceil(maxLibScore * 0.35));
+  const onTopicLib = (ranked: RankedTool) =>
+    !aiData || libScoreOf(ranked.tool.name) >= libThreshold;
+  const coveringLib = (results?.covering ?? []).filter(onTopicLib);
+  let coveringLibFinal =
+    aiData && coveringLib.length === 0
+      ? [...(results?.covering ?? [])]
+          .sort((a, b) => libScoreOf(b.tool.name) - libScoreOf(a.tool.name))
+          .slice(0, 5)
+      : coveringLib;
+  // Student mode must never lose every student plan to the topic
+  // filter (Exam week: Quizlet/Khan score highest but have no
+  // student plan). Keep the best-scoring student-plan tool.
+  if (
+    studentMode !== "off" &&
+    !coveringLibFinal.some((r) => hasStudentPlan(r.tool))
+  ) {
+    const bestStudent = [...(results?.covering ?? [])]
+      .filter((r) => hasStudentPlan(r.tool))
+      .sort((a, b) => libScoreOf(b.tool.name) - libScoreOf(a.tool.name))[0];
+    if (bestStudent) coveringLibFinal = [...coveringLibFinal, bestStudent];
+  }
+  const tooShortLib = (results?.tooShort ?? []).filter(onTopicLib);
+  // Student presets / student-first mode: a verified student-plan
+  // library tool that is on-topic is a hard tier ahead of every
+  // non-student item (web picks carry no verified student data, so
+  // a high-relevance web pick like Notion must not take Top pick
+  // from a student plan). Within a tier, relevance decides.
+  const hasScoredStudent = coveringLibFinal.some(
+    (r) => hasStudentPlan(r.tool) && libScoreOf(r.tool.name) > 0
+  );
+  const studentTier = (ranked: RankedTool) =>
+    studentMode !== "off" &&
+    hasStudentPlan(ranked.tool) &&
+    (!aiData || libScoreOf(ranked.tool.name) > 0 || !hasScoredStudent)
+      ? 0
+      : 1;
   const coveringItems: CoveringItem[] = [
-    ...(results?.covering ?? []).map((ranked, index) => ({
+    ...coveringLibFinal.map((ranked, index) => ({
       kind: "lib" as const,
       ranked,
-      // Verified-library bonus; tag score scaled to relevance range.
-      // Student-plan-first adds a boost so verified student plans
-      // surface ahead of equally relevant web picks too.
-      score:
-        (aiData
-          ? Math.min(95, (libraryScoreMap.get(ranked.tool.name)?.score ?? 0) * 3 + 5)
-          : 1000 - index) +
-        (studentMode !== "off" && hasStudentPlan(ranked.tool)
-          ? aiData
-            ? 25
-            : 500
-          : 0),
+      tier: studentTier(ranked),
+      score: aiData
+        ? Math.min(95, libScoreOf(ranked.tool.name) * 3 + 5)
+        : 1000 - index,
     })),
     ...visibleWebPicks
       .filter(
         (pick) =>
-          pick.freeTier || pick.trialDays === null || pick.trialDays >= neededDays
+          (pick.freeTier ||
+            pick.trialDays === null ||
+            pick.trialDays >= neededDays) &&
+          (!aiData || pick.relevance >= 60)
       )
-      .map((pick) => ({ kind: "web" as const, pick, score: pick.relevance })),
-  ].sort((a, b) => b.score - a.score);
+      .map((pick) => ({
+        kind: "web" as const,
+        pick,
+        tier: 1,
+        score: pick.relevance,
+      })),
+  ]
+    .sort((a, b) => a.tier - b.tier || b.score - a.score)
+    .slice(0, 12);
   const webTooShort = visibleWebPicks.filter(
     (pick) =>
-      !pick.freeTier && pick.trialDays !== null && pick.trialDays < neededDays
+      !pick.freeTier &&
+      pick.trialDays !== null &&
+      pick.trialDays < neededDays &&
+      pick.relevance >= 60
   );
   const [topItem, ...moreItems] = coveringItems;
 
@@ -475,8 +534,16 @@ export default function TrialFinder() {
               type="text"
               value={direction}
               onChange={(e) => {
-                setDirection(e.target.value);
+                const next = e.target.value;
+                setDirection(next);
                 setActivePreset(null);
+                // Free text wins over a stale chip: typing
+                // "video editor" while Learning is selected
+                // switches the category (and chip) at once, so
+                // Filmora-class tools are in the result pool.
+                // The user can still click another chip after.
+                const autoCategory = classifyDirection(next);
+                if (autoCategory) setChip(autoCategory);
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") runSearch();
@@ -727,7 +794,7 @@ export default function TrialFinder() {
             </>
           )}
 
-          {(results.tooShort.length > 0 || webTooShort.length > 0) && (
+          {(tooShortLib.length > 0 || webTooShort.length > 0) && (
             <>
               <h3 className="title-2 rise-in mt-10">{t.tooShortHeading}</h3>
               <p className="caption-2 mt-1 text-muted">
@@ -745,7 +812,7 @@ export default function TrialFinder() {
                     index={index}
                   />
                 ))}
-                {results.tooShort.map((ranked, index) => (
+                {tooShortLib.map((ranked, index) => (
                   <ToolCard
                     key={ranked.tool._id}
                     ranked={ranked}

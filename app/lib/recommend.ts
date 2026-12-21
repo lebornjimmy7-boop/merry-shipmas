@@ -43,7 +43,8 @@ const KEYWORDS: Record<Category, string[]> = {
   ],
   learning: [
     "learn", "study", "course", "exam", "language", "memorize",
-    "flashcard", "学习", "备考", "背单词", "课程", "考试", "刷题", "外语",
+    "flashcard", "calculus", "math", "algebra", "physics", "chemistry",
+    "学习", "备考", "背单词", "课程", "考试", "刷题", "外语", "微积分", "数学",
   ],
 };
 
