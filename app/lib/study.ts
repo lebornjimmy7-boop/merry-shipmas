@@ -23,8 +23,13 @@ export const STUDY_PRESETS: StudyPreset[] = [
     id: "exam-week",
     category: "learning",
     daysFromToday: 7,
-    directionEn: "study for my exam this week",
-    directionZh: "考试周复习备考",
+    // Wording carries the concrete exam-revision task (flashcards /
+    // memorization / practice tests), not a generic "study" — a
+    // generic direction lets AI keywords drift to note-taking apps
+    // and a web pick (Notion) outranks real exam tools (Quizlet).
+    directionEn:
+      "revise for my exam with flashcards, memorization and practice tests",
+    directionZh: "考试周复习备考，用闪卡背诵刷题做模拟测试",
   },
   {
     id: "coursework",

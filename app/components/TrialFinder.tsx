@@ -320,8 +320,22 @@ export default function TrialFinder() {
       studentMode !== "only"
   );
   type CoveringItem =
-    | { kind: "lib"; ranked: RankedTool; score: number; tier: number }
-    | { kind: "web"; pick: WebPick; score: number; tier: number };
+    | {
+        kind: "lib";
+        ranked: RankedTool;
+        score: number;
+        tier: number;
+        studentPlan: boolean;
+        libScore: number;
+      }
+    | {
+        kind: "web";
+        pick: WebPick;
+        score: number;
+        tier: number;
+        studentPlan: boolean;
+        libScore: null;
+      };
   // When AI search ran, the merged list must stay on-topic: library
   // tools with no/weak keyword-tag match (e.g. Duolingo/Grammarly on
   // a calculus search) and low-relevance web picks are dropped
@@ -346,12 +360,12 @@ export default function TrialFinder() {
   // Never let the topic threshold drop the most relevant library
   // tools themselves (e.g. Brilliant on Exam week: no university
   // student plan after the honesty fix, but clearly on-topic).
-  // The top-3 by relevance always stay in the merged results.
+  // The top-5 by relevance always stay in the merged results.
   if (aiData) {
     const topRelevant = [...(results?.covering ?? [])]
       .filter((r) => libScoreOf(r.tool.name) > 0)
       .sort((a, b) => libScoreOf(b.tool.name) - libScoreOf(a.tool.name))
-      .slice(0, 3);
+      .slice(0, 5);
     for (const r of topRelevant) {
       if (!coveringLibFinal.some((x) => x.tool.name === r.tool.name)) {
         coveringLibFinal = [...coveringLibFinal, r];
@@ -373,13 +387,16 @@ export default function TrialFinder() {
   }
   const tooShortLib = (results?.tooShort ?? []).filter(onTopicLib);
   // Student presets / student-first mode, relevance-gated tiers:
-  // tier 0 = verified student plan AND strongly on-topic (at
-  // least half the best library relevance) — only these get the
-  // hard tier ahead of high-relevance non-student items, so a
-  // web pick like Notion cannot take Top pick from a genuinely
-  // fitting student plan (Filmora on Video assignment).
-  // tier 1 = everything else on-topic, incl. relevant tools with
-  // no university student plan (Brilliant/Quizlet on Exam week).
+  // tier 0 = strongly on-topic library tool (at least half the
+  // best library relevance), student plan or not. The verified
+  // library must beat unverified web picks when it genuinely
+  // fits: Quizlet/Anki/Khan are the real Exam week tools even
+  // though Quizlet has no student discount and Brilliant's plan
+  // excludes university students — crowning a live web pick
+  // (Notion, no student plan, terms unverified) over them was
+  // the observed failure. Within tier 0, verified student plans
+  // sort first (Filmora on Video assignment), then relevance.
+  // tier 1 = web picks and weaker-relevance library tools.
   // tier 2 = student plan but weak relevance (Duolingo's language
   // lessons on a generic Exam week): still shown, never Top pick
   // over a tool that actually fits the task.
@@ -388,17 +405,20 @@ export default function TrialFinder() {
     Math.ceil(maxLibScore * 0.5)
   );
   const studentTier = (ranked: RankedTool) => {
-    if (studentMode === "off" || !hasStudentPlan(ranked.tool)) return 1;
-    if (!aiData) return 0;
-    return libScoreOf(ranked.tool.name) >= strongStudentThreshold ? 0 : 2;
+    if (studentMode === "off") return 1;
+    if (!aiData) return hasStudentPlan(ranked.tool) ? 0 : 1;
+    if (libScoreOf(ranked.tool.name) >= strongStudentThreshold) return 0;
+    return hasStudentPlan(ranked.tool) ? 2 : 1;
   };
   const coveringItems: CoveringItem[] = [
     ...coveringLibFinal.map((ranked, index) => ({
       kind: "lib" as const,
       ranked,
       tier: studentTier(ranked),
+      studentPlan: hasStudentPlan(ranked.tool),
+      libScore: libScoreOf(ranked.tool.name),
       score: aiData
-        ? Math.min(95, libScoreOf(ranked.tool.name) * 3 + 5)
+        ? Math.min(98, libScoreOf(ranked.tool.name) * 3 + 20)
         : 1000 - index,
     })),
     ...visibleWebPicks
@@ -413,10 +433,24 @@ export default function TrialFinder() {
         kind: "web" as const,
         pick,
         tier: 1,
+        studentPlan: false,
+        libScore: null,
         score: pick.relevance,
       })),
   ]
-    .sort((a, b) => a.tier - b.tier || b.score - a.score)
+    .sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        (studentMode !== "off"
+          ? Number(b.studentPlan) - Number(a.studentPlan)
+          : 0) ||
+        // Library-vs-library by raw relevance: the capped display
+        // score ties (Filmora vs Premiere both 98) and must not
+        // let seed order decide Top pick.
+        (a.libScore !== null && b.libScore !== null
+          ? b.libScore - a.libScore
+          : b.score - a.score)
+    )
     .slice(0, 12);
   const webTooShort = visibleWebPicks.filter(
     (pick) =>
