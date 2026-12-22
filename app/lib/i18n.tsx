@@ -217,7 +217,7 @@ const en = {
   priceLine: (parts: string) =>
     `After the trial: ${parts} — full pricing on the signup page.`,
   pricePaidLine: (parts: string) =>
-    `Paid plan from ${parts} — the free tier above costs nothing; full pricing on the signup page.`,
+    `Paid plan ${parts} — the free tier above costs nothing; full pricing on the signup page.`,
   priceFrom: (usd: string) => `from $${usd}`,
   priceApprox: (converted: string) => `approx ${converted}`,
   studentPlan: "Student plan:",
@@ -462,7 +462,7 @@ const zh: Strings = {
   priceUnknown: "试用后价格未知——请查看定价页。",
   priceLine: (parts: string) => `试用之后：${parts}——完整定价见注册页。`,
   pricePaidLine: (parts: string) =>
-    `付费版 ${parts} 起——上面的免费版不花钱；完整定价见注册页。`,
+    `付费版 ${parts}——上面的免费版不花钱；完整定价见注册页。`,
   priceFrom: (usd: string) => `$${usd} 起`,
   priceApprox: (converted: string) => `约 ${converted}`,
   studentPlan: "学生计划：",
